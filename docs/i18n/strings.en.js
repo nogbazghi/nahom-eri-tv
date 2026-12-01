@@ -45,6 +45,12 @@ export const strings = {
   // renderScheduleMessage()).
   lineupFailureMessage: "Couldn't load the schedule. Check your connection and try again.",
 
+  // Player-stall fallback (docs/app.js showPlayerStallFallback()), ticket
+  // #172 — shown in place of #player when the YouTube player never reaches
+  // onReady within the stall window, regardless of why.
+  playerStallMessage: "Couldn't load the video.",
+  playerStallRetryLabel: "Tap to retry",
+
   // #cast-button (docs/cast-sender.js), ticket #39 — icon-only, so its
   // accessible name comes entirely from this aria-label.
   castButtonAriaLabel: "Cast to TV",
