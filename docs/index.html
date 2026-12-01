@@ -36,6 +36,20 @@
       <div id="local-view">
         <div id="player-wrap">
           <div id="player"></div>
+
+          <!-- Ticket #172 (part of spec #169): a distinct element from
+               #unmute/#go-live on purpose — those two are controls layered
+               on a video that *is* playing; this instead entirely replaces
+               the blank #player state when it never comes up at all, so it
+               needs to read as a full takeover, not a small overlay control.
+               Hidden by default and shown by app.js clearing its `hidden`
+               attribute (never a class toggle — see ADR-0011 and
+               style.css's restated `#player-stall-fallback[hidden]` rule). -->
+          <div id="player-stall-fallback" class="player-stall-fallback" data-testid="player-stall-fallback" role="alert" hidden>
+            <p id="player-stall-message"></p>
+            <button id="player-stall-retry" class="touch-target" type="button" data-testid="player-stall-retry"></button>
+          </div>
+
           <button id="unmute" class="touch-target" type="button">🔇 Tap to unmute</button>
           <button id="go-live" class="touch-target" type="button" disabled>🔴 Go to Live</button>
           <div id="corner-badge">
