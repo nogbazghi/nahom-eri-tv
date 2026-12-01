@@ -23,50 +23,21 @@
 
 const CACHE_NAME = "eri-tv-shell-v8";
 
-const SHELL_ASSETS = [
-  "./",
-  "index.html",
-  "about.html",
-  "style.css",
-  "app.js",
-  "cast-sender.js",
-  "cast-protocol.js",
-  "offline-message.js",
-  "nav.js",
-  "ios-install-hint.js",
-  "ios-install-hint-ui.js",
-  "i18n.js",
-  "i18n-ui.js",
-  "i18n/strings.en.js",
-  "i18n/strings.ti.js",
-  "manifest.webmanifest",
-  "fonts/ibm-plex-sans-latin-400-normal.woff2",
-  "fonts/ibm-plex-sans-latin-500-normal.woff2",
-  "fonts/ibm-plex-sans-latin-600-normal.woff2",
-  "fonts/ibm-plex-sans-latin-700-normal.woff2",
-  "fonts/ibm-plex-mono-latin-400-normal.woff2",
-  "fonts/ibm-plex-mono-latin-500-normal.woff2",
-  "fonts/ibm-plex-mono-latin-600-normal.woff2",
-  "fonts/big-shoulders-display-latin-700-normal.woff2",
-  "fonts/big-shoulders-display-latin-800-normal.woff2",
-  "fonts/big-shoulders-display-latin-900-normal.woff2",
-  "fonts/noto-sans-ethiopic-ethiopic-400-normal.woff2",
-  "fonts/noto-sans-ethiopic-ethiopic-600-normal.woff2",
-  "fonts/noto-sans-ethiopic-ethiopic-700-normal.woff2",
-  "icons/icon-192.png",
-  "icons/icon-512.png",
-  "icons/icon-512-maskable.png",
-  "icons/apple-touch-icon.png",
-  "icons/favicon-32.png",
-  "icons/favicon-16.png",
-];
-
+// The shell-asset list lives in shell-assets.json (not inline here) so it
+// can be shared with the hashing script that derives CACHE_NAME, without
+// duplicating the list in two places. sw.js is registered as a classic
+// (non-module) script, so it can't `import` that file — it fetches and
+// parses it instead, below.
 const SCHEDULE_DATA_PATTERN = /\/data\/videos\.json$/;
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS)),
+    fetch("shell-assets.json")
+      .then((response) => response.json())
+      .then((shellAssets) =>
+        caches.open(CACHE_NAME).then((cache) => cache.addAll(shellAssets)),
+      ),
   );
 });
 
