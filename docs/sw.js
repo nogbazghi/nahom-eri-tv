@@ -16,12 +16,18 @@
 //      pass straight through to the network, completely untouched, so video
 //      playback is unaffected by the caching layer.
 //
-// Bump CACHE_NAME on any shell-asset change; the activate handler deletes
-// every other cache name, so a new deploy's worker takes over (skipWaiting +
-// clients.claim) and cleans up after itself silently on the next load, with
-// no "update available" prompt.
+// CACHE_NAME is derived from a content hash of every shell-asset file
+// (ADR-0020) and must only ever be produced by
+// docs/generate-sw-cache-name.js — never hand-edited. After changing any
+// shell asset (or shell-assets.json itself), run
+// `node docs/generate-sw-cache-name.js --write` and commit the result;
+// docs/generate-sw-cache-name.test.js fails CI if this value drifts out of
+// sync with the real files. The activate handler deletes every other cache
+// name, so a new deploy's worker takes over (skipWaiting + clients.claim)
+// and cleans up after itself silently on the next load, with no "update
+// available" prompt.
 
-const CACHE_NAME = "eri-tv-shell-v8";
+const CACHE_NAME = "eri-tv-shell-ddff3f066a9b0a13";
 
 // The shell-asset list lives in shell-assets.json (not inline here) so it
 // can be shared with the hashing script that derives CACHE_NAME, without
