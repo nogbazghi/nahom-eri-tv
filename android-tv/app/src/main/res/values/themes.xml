@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- No AppCompat/Material dependency: a single full-screen WebView
+         needs no action bar, and plain framework themes keep this skeleton
+         dependency-light (see app/build.gradle.kts's comment on the one
+         AndroidX dependency this project does take, for OnBackPressedDispatcher). -->
+    <style name="Theme.NahomEriTvAndroidTv" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+        <item name="android:colorBackground">@color/window_background</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>

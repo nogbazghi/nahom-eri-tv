@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android TV wrapper manifest (ticket #182, part of spec #180). See
+  android-tv/README.md and ADR-0012's "Android TV" section for why this is a
+  plain WebView Activity rather than a Trusted Web Activity.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Declares this app as TV-only: required="true" means the Play Store
+         (were this ever listed there — see spec #180's Out of Scope) would
+         hide it from non-Leanback devices. Harmless for sideloading too. -->
+    <uses-feature
+        android:name="android.software.leanback"
+        android:required="true" />
+    <!-- Android TV devices have no touchscreen; this app is driven entirely
+         by D-pad input via nav.js (unmodified), so touchscreen support is
+         explicitly optional rather than assumed. -->
+    <uses-feature
+        android:name="android.hardware.touchscreen"
+        android:required="false" />
+
+    <!-- The WebView loads a remote HTTPS page (docs/androidtv.html) and the
+         YouTube IFrame player it embeds — both need normal network access. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:banner="@drawable/banner"
+        android:label="@string/app_name"
+        android:theme="@style/Theme.NahomEriTvAndroidTv"
+        android:usesCleartextTraffic="false">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:screenOrientation="landscape"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|uiMode"
+            android:theme="@style/Theme.NahomEriTvAndroidTv">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <!-- LEANBACK_LAUNCHER (not the plain LAUNCHER category) is
+                     the standard, TV-only entry point: it's what makes the
+                     app appear in the Android TV home-screen launcher,
+                     using the banner above, rather than only being
+                     reachable via `adb shell am start` or a phone/tablet
+                     launcher this app was never designed for. -->
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+    </application>
+
+</manifest>

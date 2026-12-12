@@ -65,7 +65,7 @@ A viewer's own device/browser feature for sending the player's video and audio t
 _Avoid_: Casting (ambiguous with Cast), Airplay-casting
 
 **TV Platform App**:
-A dedicated, store-distributed packaging of the existing web guide/player for a smart-TV platform whose own web engine can host it (Samsung Tizen, LG webOS, Fire TV) — the viewer installs and launches it directly on the TV, remote-driven, rather than reaching Nahom Eri TV via Cast or AirPlay from another device. See [ADR-0012](./docs/adr/0012-tv-platform-support-scoped-to-tizen-webos-firetv.md) for which platforms qualify and why Apple TV and Roku don't.
+A dedicated, store-distributed packaging of the existing web guide/player for a smart-TV platform whose own web engine can host it (Samsung Tizen, LG webOS, Fire TV, Android TV/Google TV) — the viewer installs and launches it directly on the TV, remote-driven, rather than reaching Nahom Eri TV via Cast or AirPlay from another device. Distribution starts as a sideloaded/dev-mode install on every one of these platforms today, with a real store listing (Samsung Smart Hub, LG Content Store, Amazon Appstore, Google Play) the shared, not-yet-done end goal — "store-distributed" describes the intent, not yet the current state, for any of them. See [ADR-0012](./docs/adr/0012-tv-platform-support-scoped-to-tizen-webos-firetv.md) for which platforms qualify and why Apple TV and Roku don't.
 _Avoid_: Native app (implies a rebuild; these reuse the existing web codebase as-is), Smart TV app (ambiguous with a TV's own built-in apps)
 
 **Favorite**:
