@@ -43,13 +43,29 @@ android-tv/
 (JavaScript, DOM storage, and disabling the autoplay user-gesture
 requirement — see the file's own comments for why each setting is there)
 and loads the hosted entry page. It extends AndroidX's `ComponentActivity`
-rather than plain `android.app.Activity` specifically so that ticket #183
-has `OnBackPressedDispatcher` available to bridge the TV remote's Back
+rather than plain `android.app.Activity` specifically so that
+`OnBackPressedDispatcher` is available to bridge the TV remote's Back
 button into the guide panel — see `app/build.gradle.kts`'s comment and
 [ADR-0012](../docs/adr/0012-tv-platform-support-scoped-to-tizen-webos-firetv.md)'s
-"Android TV" section for the full reasoning. This ticket does not implement
-that bridge: Back behaves as plain default Android (exits the app
-immediately), which is correct for #182 alone.
+"Android TV" section for the full reasoning.
+
+**Ticket #183** implements that bridge: an `OnBackPressedCallback` registered
+on `MainActivity` runs, on every Back press, a single `WebView.evaluateJavascript`
+call that checks whether `docs/app.js`'s guide panel (`#guide-panel`) is open
+and, only if so, dispatches the same synthetic Escape `keydown` that
+`docs/webos-keys-ui.js` already dispatches on webOS's Magic Remote Back
+button (`new KeyboardEvent("keydown", { key: "Escape", bubbles: true })`,
+confirmed against that file and `docs/app.js`'s listener on the
+`100-webos-tv-platform-app` branch — not present on this integration
+branch). When the panel was already closed (or never opened), the callback
+re-drives the dispatcher's default behavior instead, which exits the app.
+See `MainActivity.kt`'s kdoc on `guideAwareBackCallback` for the full
+reasoning, including the one assumption (an async JS round-trip standing in
+for a synchronous "was it open" check) that couldn't be verified without a
+device. `docs/special-keys.js` is untouched by this ticket — it doesn't
+exist at all on this integration branch (same situation #181 found), and
+Android's Back press never reaches JS as a raw keyCode for it to translate
+in the first place.
 
 D-pad navigation needs no native code at all: a standard Android `WebView`
 already translates D-pad input into the same arrow-key DOM `keydown` events
