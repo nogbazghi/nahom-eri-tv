@@ -1,0 +1,126 @@
+/* The shared Android TV visual language (ticket #189/#190, part of spec
+   #187) — fixed viewport, TV-appropriate scale/contrast/focus treatment.
+   Linked from docs/androidtv.html only, alongside the existing style.css
+   (for the shared brand tokens/fonts — --bg/--accent/--font-display/etc.
+   and the self-hosted @font-face rules), not merged into it, so later
+   webOS/Tizen/Fire TV tickets can link this file too without affecting
+   phone/web (ADR-0023).
+
+   Every rule below is a deliberate override of a style.css rule meant for
+   a scrolling phone/desktop document — same brand, new layout/scale, per
+   spec #187's "restyled, not rebranded" decision. */
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden; /* the fixed-viewport requirement — see #tv-player-screen below */
+  background: var(--bg);
+}
+
+/* #tv-player-screen replaces style.css's <main> (max-width, centered,
+   document-flow) with a fixed, full-bleed viewport — the direct fix for
+   the bug this whole redesign started from (spec #187's "video never
+   scrolls out of view" requirement), now structural rather than a
+   restyle: there's no overlay guide/document here to scroll in the first
+   place. */
+#tv-player-screen {
+  position: fixed;
+  inset: 0;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* #player-wrap fills the whole screen instead of style.css's bounded
+   16:9-within-a-960px-column treatment — the corner badge/unmute/Go to
+   Live overlays below are positioned relative to this full viewport, not
+   a phone-sized video frame. */
+#player-wrap {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+}
+
+/* The offline/lineup-error message (ticket #9, carried over unchanged in
+   meaning) replaces the player on this screen, the same way the
+   player-stall fallback already does — there's no guide/toolbar below the
+   player here for a small status bar to sit in. */
+#schedule-message {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 3rem;
+  background: var(--bg);
+  border-top: none;
+  font-size: 1.3rem;
+}
+
+#schedule-message[hidden] {
+  display: none;
+}
+
+/* ---------- TV-scale corner badge / Go to Live / unmute ---------- */
+
+#corner-badge {
+  top: 2.5rem;
+  left: 2.5rem;
+  max-width: 50%;
+  padding: 1rem 1.5rem;
+  border-radius: 0.6rem;
+}
+
+#corner-badge .num {
+  font-size: 2.1rem;
+}
+
+#corner-badge .name {
+  font-size: 1.6rem;
+  letter-spacing: 0.06em;
+}
+
+#badge-title {
+  margin-top: 0.4rem;
+  font-size: 1.15rem;
+  max-width: 60ch;
+}
+
+#unmute,
+#go-live {
+  bottom: 2.5rem;
+  font-size: 1.05rem;
+  padding: 0.7rem 1.4rem;
+}
+
+#unmute {
+  right: 2.5rem;
+}
+
+#go-live {
+  left: 2.5rem;
+}
+
+/* D-pad focus rings sized to actually read from a couch, not a mouse-hover
+   outline — the one new "focus treatment" this screen needs, since Go to
+   Live/unmute/retry are its only focusable controls (no tile grid yet). */
+#unmute:focus-visible,
+#go-live:focus-visible,
+#player-stall-retry:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+#player-stall-message {
+  font-size: 1.3rem;
+  max-width: 50ch;
+}
+
+#player-stall-retry {
+  font-size: 1.1rem;
+  padding: 0.75rem 1.75rem;
+}
