@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Matches docs/androidtv.html's own <meta name="theme-color">, so the
+         native window background doesn't flash a mismatched color while the
+         WebView is still loading the hosted page. -->
+    <color name="window_background">#0B0B0D</color>
+</resources>

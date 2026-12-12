@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shown under the app's banner/icon in the Android TV launcher. -->
+    <string name="app_name">Nahom Eri TV</string>
+</resources>

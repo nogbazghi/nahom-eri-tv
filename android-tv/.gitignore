@@ -1,0 +1,15 @@
+# Standard Android/Gradle build output and local machine config — none of
+# this is portable or meant to be committed.
+*.iml
+.gradle/
+/local.properties
+.idea/
+.DS_Store
+/build
+/app/build
+/captures
+.externalNativeBuild
+.cxx
+*.apk
+*.keystore
+*.jks
