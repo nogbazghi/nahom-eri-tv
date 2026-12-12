@@ -125,6 +125,48 @@ A real signed release build (vs. the debug APK above) needs a signing
 keystore — ticket #184's `setup-and-verify.sh` wizard walks through creating
 one, mirroring `tizen/setup-and-verify.sh`'s shape.
 
+## Hand-verification note
+
+Ticket #184's acceptance criteria call for the app to actually be installed
+(via sideload) and run on a real or emulated Android TV device, with each of
+the following checked by hand and recorded in `android-tv/device-observations.md`:
+
+- App installs and launches via sideload
+- D-pad focus/navigation
+- Back-button behavior (panel closes first, then exits on a second press — #183)
+- Favorites, Live events, language toggle, and Go to Live all function
+- The YouTube player loads and plays
+- The launcher banner/icon displays correctly
+
+**None of the above has actually been observed. This agent session has no
+JVM/Android SDK toolchain and no Android TV device or emulator available at
+all** — not even enough to build the APK `setup-and-verify.sh` asks a human
+to install, let alone run it. `android-tv/setup-and-verify.sh` is written and
+ready to walk a human through keystore creation, building, enabling Developer
+Mode/ADB debugging on the TV, the first `adb connect`/install/launch, and the
+feature-parity checklist above — but nobody has run it yet, so there is no
+`android-tv/device-observations.md` file in this repo as of this ticket, and
+every item above remains **outstanding, not verified, and not assumed to
+work**. In particular:
+
+- The Kotlin source (`MainActivity.kt`) has never been compiled. It reads as
+  correct against the Android/WebView APIs it uses, but "reads as correct"
+  and "confirmed to compile and run" are different claims, and this file
+  doesn't blur them.
+- The Back-button bridge's one documented assumption (an async
+  `evaluateJavascript` round-trip standing in for a synchronous "was the
+  panel open" check — see `MainActivity.kt`'s kdoc on
+  `guideAwareBackCallback`) has not been timed or observed on a device, so
+  whether the perceived delay is actually imperceptible is unconfirmed.
+- The placeholder banner art has never been seen rendered in the real
+  Android TV home-screen launcher at its actual on-screen size.
+
+This ticket/spec cannot be considered truly done until someone with a real
+Android SDK and an Android TV device (or emulator) runs
+`android-tv/setup-and-verify.sh`, replaces this paragraph with what was
+actually observed for each checklist item (pass or fail, not "probably
+fine"), and commits the `device-observations.md` file the wizard produces.
+
 ---
 
 **A note on this ticket's implementation:** written in an agent environment
