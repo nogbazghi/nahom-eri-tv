@@ -138,41 +138,42 @@ the following checked by hand and recorded in `android-tv/device-observations.md
 - The YouTube player loads and plays
 - The launcher banner/icon displays correctly
 
-**None of the above has actually been observed. This agent session has no
-JVM/Android SDK toolchain and no Android TV device or emulator available at
-all** — not even enough to build the APK `setup-and-verify.sh` asks a human
-to install, let alone run it. `android-tv/setup-and-verify.sh` is written and
-ready to walk a human through keystore creation, building, enabling Developer
-Mode/ADB debugging on the TV, the first `adb connect`/install/launch, and the
-feature-parity checklist above — but nobody has run it yet, so there is no
-`android-tv/device-observations.md` file in this repo as of this ticket, and
-every item above remains **outstanding, not verified, and not assumed to
-work**. In particular:
+**Update: most of the above has now actually been observed**, on a real
+Chromecast with Google TV unit — see `android-tv/device-observations.md` for
+the full, honest record. Summary:
 
-- The Kotlin source (`MainActivity.kt`) has never been compiled. It reads as
-  correct against the Android/WebView APIs it uses, but "reads as correct"
-  and "confirmed to compile and run" are different claims, and this file
-  doesn't blur them.
-- The Back-button bridge's one documented assumption (an async
-  `evaluateJavascript` round-trip standing in for a synchronous "was the
-  panel open" check — see `MainActivity.kt`'s kdoc on
-  `guideAwareBackCallback`) has not been timed or observed on a device, so
-  whether the perceived delay is actually imperceptible is unconfirmed.
-- The placeholder banner art has never been seen rendered in the real
-  Android TV home-screen launcher at its actual on-screen size.
+- App build, install, and launch: **confirmed working** — `./gradlew
+  assembleDebug` succeeded on the first real attempt, and the APK installed
+  and launched via `adb` on real hardware.
+- The Back-button bridge (#183): **confirmed working exactly as designed** —
+  a first Back press closes the guide panel (revealing the player, app stays
+  running); a second press exits the app. The one previously-flagged
+  unverified assumption (the async `evaluateJavascript` round-trip in
+  `guideAwareBackCallback`) is resolved: it works correctly in practice.
+- The YouTube player: **confirmed loading and playing** a real video.
+- The `LEANBACK_LAUNCHER` manifest declaration: **confirmed correct** at the
+  OS/package-manager level (`adb shell cmd package query-activities` resolves
+  it) — but **not confirmed visible** in this specific Google TV launcher's
+  own Home/Apps browsing UI, which appears to only surface Play-Store/
+  promoted apps there, not sideloaded ones. Worth a closer look, but this is
+  a launcher-UI question, not a manifest defect.
+- D-pad navigation: confirmed it moves focus and scrolls, but with an
+  unexplained anomaly (see `device-observations.md`) — worth retesting with
+  the TV's actual physical remote rather than adb-injected key events before
+  drawing a firm conclusion.
+- Favorites, Live events, language toggle, and Go to Live's actual
+  jump-behavior: **not yet retested** on this device — no reason to expect a
+  platform-specific regression (all reuse unmodified `app.js`), but not
+  re-confirmed, so don't assume.
 
-This ticket/spec cannot be considered truly done until someone with a real
-Android SDK and an Android TV device (or emulator) runs
-`android-tv/setup-and-verify.sh`, replaces this paragraph with what was
-actually observed for each checklist item (pass or fail, not "probably
-fine"), and commits the `device-observations.md` file the wizard produces.
+See `android-tv/device-observations.md` for the full write-up, including
+exactly what evidence (logcat, `adb shell` output, screenshots) backs each
+claim above.
 
 ---
 
-**A note on this ticket's implementation:** written in an agent environment
-with no JVM/Android SDK and no Android TV device or emulator available, so
-none of the build/install/launch steps above have actually been run here —
-see ticket #182's closing report for exactly what is and isn't verified.
-Everything above is intended to be buildable by someone with a real Android
-SDK, but "intended to be buildable" and "confirmed buildable" are not the
-same claim, and this file doesn't pretend otherwise.
+**A note on this ticket's original implementation:** written in an agent
+environment with no JVM/Android SDK and no Android TV device or emulator
+available, so none of the build/install/launch steps could be run at the
+time — see ticket #182's closing report for what wasn't verified *then*.
+That gap is now closed per the update above.

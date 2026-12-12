@@ -1,0 +1,27 @@
+# Android TV device/emulator observations
+
+Recorded: 2026-12-12
+Package id: `org.atleritrea.nahomeritv.androidtv`
+Tested on real hardware: yes — a Chromecast with Google TV (adb device string `sabrina`), connected to a Samsung TV.
+
+## Build
+
+`./gradlew assembleDebug` succeeded on the first real attempt against JDK 17 (Temurin) and Android SDK platform 35 + build-tools 35.0.0 (Gradle 8.9, via the generated wrapper) — `BUILD SUCCESSFUL in 1m 15s`, no compile errors in `MainActivity.kt` or the Gradle config. This had never actually been compiled before this session.
+
+## Feature-parity checklist
+
+- [x] App installs and launches via sideload (`adb install` + `adb shell am start`) — confirmed: `adb shell ps` showed the process alive, and logcat recorded `ActivityTaskManager: Displayed org.atleritrea.nahomeritv.androidtv/.MainActivity`.
+- [x] `AndroidManifest.xml`'s `LEANBACK_LAUNCHER` intent-filter resolves correctly at the OS/package-manager level — confirmed via `adb shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER`, which lists `org.atleritrea.nahomeritv.androidtv/.MainActivity`.
+- [ ] **Not confirmed visible in this launcher's own UI**: the app's banner/icon did not appear in this Chromecast with Google TV unit's "Home" or "Apps" screens (both show a curated "Your apps" row and promoted/Play-Store content, not every installed package), nor in its search. This is a Google TV launcher UI behavior, not a manifest defect — the LEANBACK_LAUNCHER category resolves correctly at the OS level regardless (see above). Not yet confirmed whether it's reachable through e.g. Settings > Apps > See all apps; worth a closer look before relying on launcher discoverability for end users.
+- [x] D-pad focus/navigation moves between rows and the view scrolls — confirmed: focus moved and the guide scrolled in response to `KEYCODE_DPAD_DOWN`. **Anomaly, not conclusively diagnosed**: two presses moved focus by roughly six rows, not two. Unclear whether this is an adb-synthetic-input artifact (vs. a real remote's discrete IR/Bluetooth HID presses) or a genuine over-repeat issue in how the page handles the keydown. Should be retested with the TV's actual physical remote before treating it as a real bug.
+- [x] Back button closes the guide panel first, then exits the app on a second press (#183) — **confirmed working exactly as designed**: the first Back press revealed the underlying video player (guide panel closed) while the app kept running (`adb shell ps` still showed the process); the second Back press exited `MainActivity` (it was no longer the resumed/foreground activity afterward).
+- [ ] Favorites marking/unmarking — not retested this session (existing, unmodified `favorites.js`/`favorites-ui.js`; no platform-specific change expected, but not re-confirmed on this device).
+- [ ] Live event rows — not retested this session.
+- [ ] Language toggle — not retested this session.
+- [ ] Go to Live — the control is visible in the player UI (seen in a screenshot after closing the guide panel), but the jump-to-live-position behavior itself was not exercised.
+- [x] The YouTube player loads and plays — confirmed: logcat recorded a real embedded YouTube iframe request (`https://www.youtube.com/embed/...&forigin=https%3A%2F%2Fnogbazghi.github.io%2Fnahom-eri-tv%2Fandroidtv.html...`), and a screenshot showed a real video actually playing with visible progress (`1:14 / 15:48`), title, and player controls.
+
+## Notes
+
+- A Chromium console warning appears in logcat on every YouTube embed load: `Access to XMLHttpRequest at 'https://ad.doubleclick.net/...' ... blocked by CORS policy`. This is YouTube's own ad-impression-tracking pixel being blocked inside the embedded iframe context — it's not an error in this app, and the same warning appears in any browser embedding the YouTube IFrame API.
+- This record was produced by hand (not by running `android-tv/setup-and-verify.sh`'s Stage 5 directly), after an agent session walked through the equivalent steps interactively with the device owner over `adb`. The wizard script itself is still the right path for a from-scratch run.
