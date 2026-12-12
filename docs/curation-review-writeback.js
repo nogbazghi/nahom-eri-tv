@@ -101,5 +101,10 @@ export async function finishReview(client, runData, writeBackPayload, today) {
     }
   }
 
+  // Required status checks are evaluated against the PR's current head
+  // commit, which the write-back above may have just moved — those checks
+  // can't have finished (or started) running yet, so mergePull() would
+  // reliably 405 without this wait (ADR-0020).
+  await client.waitForMergeable(pr.number);
   await client.mergePull(pr.number);
 }
