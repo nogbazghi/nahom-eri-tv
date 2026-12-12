@@ -9,127 +9,67 @@
   <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <meta name="theme-color" content="#0b0b0d" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="Eri TV" />
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="tv.css" />
 </head>
 <body>
   <!--
     The Android TV Platform App's hosted entry page (ticket #181, part of
     spec #180): the android-tv/ native project's WebView loads this page's
     real hosted HTTPS URL directly (never a bundled local/file:// copy) —
-    the same confirmed file://-origin block on the YouTube iframe embed
-    (and on this same-origin data/videos.json fetch) already worked around
-    for Tizen/webOS applies here too. Everything below is the same
-    guide/player markup as index.html, reusing app.js/nav.js/style.css
-    unmodified for full feature parity — the only difference is the one
-    called out inline: no Cast sender button/scripts, since a device that
-    already has its own native app isn't shown a redundant "Cast to this
-    device" control pointed at itself. The Back button is bridged entirely
-    on the native side (ticket #183, via OnBackPressedDispatcher ->
-    evaluateJavascript, dispatching the same synthetic Escape keydown
-    app.js's existing closeGuide()-on-Escape handler already understands)
-    — docs/special-keys.js is deliberately not extended for this platform;
     see ADR-0012's Android TV section.
+
+    Restructured by ticket #189 (part of spec #187, see ADR-0023) into the
+    dedicated, full-screen Player screen: tv-player.js/tv.css replace
+    app.js/style.css's guide/player markup entirely, rather than reusing
+    app.js unmodified as this page did before. No Home screen exists yet
+    (that's ticket #190) — this page opens directly to the same
+    initial-channel selection app.js's guide/player already uses, a
+    temporary entry behavior ticket #190 supersedes once a Home screen
+    exists to select a Channel tile from instead.
+
+    No Cast sender button/scripts, same as before this restructure — a
+    device that's already the destination device isn't shown a redundant
+    "Cast to this device" control pointed at itself (spec #98/#180). The
+    native Back button is bridged entirely on the native side (ticket
+    #183); updating that bridge to check this screen instead of the old
+    #guide-panel is ticket #191 (blocked on #190), not this one.
   -->
-  <header>
-    <h1>Nahom Eri TV</h1>
-    <nav class="site-nav">
-      <a href="about.html">About</a>
-      <button id="lang-toggle" type="button">ትግርኛ</button>
-    </nav>
-  </header>
+  <main id="tv-player-screen">
+    <div id="player-wrap">
+      <div id="player"></div>
 
-  <div id="ios-install-hint" class="install-hint" hidden>
-    <p data-i18n-html="installHintHtml">
-      Install Nahom Eri TV: tap <strong>Share</strong>
-      <span aria-hidden="true">⎋</span> then <strong>Add to Home Screen</strong>.
-    </p>
-    <button id="ios-install-hint-dismiss" class="touch-target" type="button" data-i18n-aria-label="installHintDismissAriaLabel" aria-label="Dismiss install hint">✕</button>
-  </div>
-
-  <main>
-    <div id="screen">
-      <div id="local-view">
-        <div id="player-wrap">
-          <div id="player"></div>
-
-          <!-- Ticket #172 (part of spec #169): a distinct element from
-               #unmute/#go-live on purpose — those two are controls layered
-               on a video that *is* playing; this instead entirely replaces
-               the blank #player state when it never comes up at all, so it
-               needs to read as a full takeover, not a small overlay control.
-               Hidden by default and shown by app.js clearing its `hidden`
-               attribute (never a class toggle — see ADR-0011 and
-               style.css's restated `#player-stall-fallback[hidden]` rule). -->
-          <div id="player-stall-fallback" class="player-stall-fallback" data-testid="player-stall-fallback" role="alert" hidden>
-            <p id="player-stall-message"></p>
-            <button id="player-stall-retry" class="touch-target" type="button" data-testid="player-stall-retry"></button>
-          </div>
-
-          <button id="unmute" class="touch-target" type="button">🔇 Tap to unmute</button>
-          <button id="go-live" class="touch-target" type="button" disabled>🔴 Go to Live</button>
-          <div id="corner-badge">
-            <div class="badge-top">
-              <span id="badge-num" class="num mono"></span>
-              <span id="badge-name" class="name"></span>
-            </div>
-            <div id="badge-title"></div>
-          </div>
-        </div>
-
-        <div id="schedule-message" class="schedule-message" role="status" hidden></div>
-
-        <div id="guide-panel" hidden>
-          <div id="guide-rows"></div>
-        </div>
-
-        <div class="toolbar">
-          <span id="toolbar-chan" class="toolbar-chan"></span>
-          <!-- No #cast-button here: a TV Platform App is already the
-               destination device, never a Cast sender (spec #98, spec #180). -->
-          <button id="guide-toggle" class="btn-guide touch-target" type="button" aria-expanded="false">Guide ▾</button>
-        </div>
+      <!-- Ticket #172 (part of spec #169), carried over unchanged: a full
+           takeover of #player-wrap, not an overlay control — hidden by
+           default and shown by tv-player.js clearing its `hidden`
+           attribute (never a class toggle — see ADR-0011 and style.css's
+           restated `.player-stall-fallback[hidden]` rule). -->
+      <div id="player-stall-fallback" class="player-stall-fallback" data-testid="player-stall-fallback" role="alert" hidden>
+        <p id="player-stall-message"></p>
+        <button id="player-stall-retry" class="touch-target" type="button" data-testid="player-stall-retry"></button>
       </div>
 
-      <!-- #casting-view stays in the markup, unchanged, because app.js
-           references its children unconditionally (e.g. #stop-casting's
-           click listener is wired at load time) — same reasoning as
-           docs/webos-app/README.md's note for webOS. It's never shown:
-           nothing on this page ever dispatches the "neritv:cast-session"
-           event that's the only thing that un-hides it, since
-           cast-sender.js is never loaded below. -->
-      <div id="casting-view" hidden>
-        <p class="casting-status">
-          <span data-i18n="castingToLabel">Casting to</span>
-          <span id="casting-device-name"></span>
-        </p>
-        <p id="casting-channel-name" class="casting-channel-name"></p>
-        <div id="casting-channel-list" class="casting-channel-list"></div>
-        <button id="stop-casting" class="btn-stop-casting touch-target" type="button" data-i18n="stopCastingLabel">Stop Casting</button>
+      <button id="unmute" class="touch-target" type="button">🔇 Tap to unmute</button>
+      <button id="go-live" class="touch-target" type="button" disabled>🔴 Go to Live</button>
+      <div id="corner-badge">
+        <div class="badge-top">
+          <span id="badge-num" class="num mono"></span>
+          <span id="badge-name" class="name"></span>
+        </div>
+        <div id="badge-title"></div>
       </div>
+
+      <!-- Offline/lineup-error message (ticket #9), replacing the player
+           on this screen — see tv.css for the full-takeover layout. -->
+      <div id="schedule-message" class="schedule-message" role="status" hidden></div>
     </div>
   </main>
 
-  <footer>
-    <p>No video is downloaded or rehosted — everything plays directly from YouTube.</p>
-    <p><a href="about.html">About</a></p>
-  </footer>
-
   <script>
-    // The IFrame API script below is a classic, non-deferred script: it runs
-    // during HTML parsing, strictly before app.js's deferred module has had
-    // a chance to run. Its own loader checks, once, whether
-    // window.onYouTubeIframeAPIReady is already a function at the moment
-    // its (separately, asynchronously loaded) widget script finishes — and
-    // never retries if it isn't (ticket #164). Defining the callback here,
-    // synchronously, before that script tag, guarantees it always exists in
-    // time. window.ytIframeApiState is the only channel a classic script
-    // and a deferred module have in common, so some global is unavoidable;
-    // it only records readiness, as one bundled handoff point rather than
-    // two separate flags — app.js decides what "ready" means, whichever of
-    // "API ready" and "app.js has run" happens second.
+    // The IFrame API script below is a classic, non-deferred script: it
+    // runs during HTML parsing, strictly before tv-player.js's deferred
+    // module has had a chance to run. See app.js's identical comment on
+    // window.ytIframeApiState for the full reasoning (ticket #164).
     window.ytIframeApiState = { ready: false, onReady: null };
     window.onYouTubeIframeAPIReady = function () {
       window.ytIframeApiState.ready = true;
@@ -139,12 +79,10 @@
     };
   </script>
   <script src="https://www.youtube.com/iframe_api"></script>
-  <script type="module" src="app.js"></script>
+  <script type="module" src="tv-player.js"></script>
   <!-- Deliberately no cast_sender.js / cast-sender.js / cast-protocol.js
-       here (spec #180: "the native app's entry page to omit the Cast
-       sender button/scripts") — see
-       docs/browser-tests/androidtv-entry.test.js for the guardrail against
-       this regressing. -->
+       here (spec #180) — see docs/browser-tests/androidtv-entry.test.js
+       for the guardrail against this regressing. -->
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
@@ -154,6 +92,5 @@
       });
     }
   </script>
-  <script type="module" src="ios-install-hint-ui.js"></script>
 </body>
 </html>

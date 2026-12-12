@@ -80,6 +80,24 @@ _Avoid_: Favorites row (it's a section that can hold several rows, not a single 
 A standalone, feature-length scripted/fictional work, enforced by a duration floor well above every other channel's spam-filter floor (see [ADR-0016](./docs/adr/0016-movies-channel-scoped-to-standalone-films.md)) rather than any label, since uploaders don't tag the distinction themselves. Not a documentary (History's territory) and not a serialized drama/series released in numbered parts ("Part N") — that content is explicitly out of scope for the Movies channel, not folded in.
 _Avoid_: Film (fine as a casual synonym, but the channel's `display_name` is "Movies"), Drama (ambiguous — covers both standalone films and the excluded serialized dramas)
 
+### Android TV redesign (Home/Player screens)
+
+**Channel tile**:
+The focusable/selectable unit on the Android TV Home screen — one Channel, represented as a thumbnail-and-name tile in a browsable grid. Distinct from a Channel row, the guide-list unit phone/web and the other TV platforms still use. Landing on it (D-pad focus or mouse hover) replaces its thumbnail with a Preview clip; selecting it opens the Player screen. See [ADR-0023](./docs/adr/0023-android-tv-ui-restructured-to-a-browse-then-play-screen-model.md).
+_Avoid_: Channel row (names the guide-list unit on every other platform, not this one), Card, Thumbnail (names the visual element, not the selectable concept)
+
+**Home screen (TV)**:
+The Android TV redesign's entry screen: a grid of Channel tiles the viewer browses with the D-pad before playback starts. Replaces the "video always playing, guide as an overlay" model every other platform (including Android TV before this redesign) uses.
+_Avoid_: Browse screen, Guide (the Home screen replaces the guide panel's role on this platform; "Guide" stays the term for the overlay-panel platforms still use)
+
+**Player screen (TV)**:
+The Android TV redesign's dedicated full-screen playback screen, entered by selecting a Channel tile from the Home screen and exited back to it. Distinct from every other platform's player, which is always on-screen with the guide toggled on top of it rather than navigated to.
+_Avoid_: Player (ambiguous with the embedded video player element itself, present on every platform)
+
+**Preview clip**:
+A muted, looping autoplay of a Channel's current video, shown in place of a Channel tile's thumbnail the moment a viewer lands on it (D-pad focus or mouse hover) on the Android TV Home screen. Stops and reverts to the thumbnail the moment focus/hover moves off.
+_Avoid_: Hover preview (TV has no hover — D-pad focus is the real trigger; the name shouldn't imply a mouse-only feature)
+
 ### Viewership
 
 **Viewership count**:
