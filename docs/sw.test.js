@@ -57,12 +57,18 @@ function readShellAssetsFile() {
 }
 
 // Loads sw.js (a classic, non-module script) into a sandboxed context with
-// fake self/caches/fetch, so its install handler can be exercised through
-// its real public seam: dispatching the "install" ExtendableEvent.
-function loadServiceWorker({ shellAssetsResponse }) {
+// fake self/caches/fetch, so both its install and fetch handlers can be
+// exercised through their real public seam: dispatching the real
+// ExtendableEvents. shellAssetsResponse feeds both the install handler's own
+// fetch("shell-assets.json") and the fetch handler's shellAssetPathsPromise
+// (ADR-0022) — every cache starts empty (a cache miss / nothing precached
+// yet), mirroring a fresh visit, so the latter always falls through to a
+// real fetch() too, same as the install handler's own.
+function loadServiceWorker({ shellAssetsResponse = readShellAssetsFile() } = {}) {
   const listeners = new Map();
   const cacheStore = new Map();
   const fetchCalls = [];
+  const cachePutCalls = [];
 
   function fakeCache(name) {
     if (!cacheStore.has(name)) {
@@ -72,7 +78,9 @@ function loadServiceWorker({ shellAssetsResponse }) {
       async addAll(requests) {
         cacheStore.get(name).push(...requests);
       },
-      async put() {},
+      async put(request) {
+        cachePutCalls.push(String(request.url));
+      },
       async match() {
         return undefined;
       },
@@ -95,7 +103,7 @@ function loadServiceWorker({ shellAssetsResponse }) {
   };
 
   async function fakeFetch(resource) {
-    const url = String(resource);
+    const url = String(resource.url ?? resource);
     fetchCalls.push(url);
     if (url.includes("shell-assets.json")) {
       return {
@@ -105,7 +113,12 @@ function loadServiceWorker({ shellAssetsResponse }) {
         },
       };
     }
-    throw new Error(`Unexpected fetch in test: ${url}`);
+    return {
+      ok: true,
+      clone() {
+        return this;
+      },
+    };
   }
 
   const selfTarget = {
@@ -115,7 +128,7 @@ function loadServiceWorker({ shellAssetsResponse }) {
       listeners.set(type, existing);
     },
     skipWaiting() {},
-    location: { origin: "https://example.test" },
+    location: new URL("https://example.test/"),
     clients: { claim: async () => {} },
   };
 
@@ -144,7 +157,21 @@ function loadServiceWorker({ shellAssetsResponse }) {
     await Promise.all(waitUntilPromises);
   }
 
-  return { dispatchInstall, cacheStore, fetchCalls };
+  async function dispatchFetch(url) {
+    let respondWithPromise = null;
+    const event = {
+      request: { method: "GET", url },
+      respondWith(promise) {
+        respondWithPromise = promise;
+      },
+    };
+    for (const listener of listeners.get("fetch") || []) {
+      listener(event);
+    }
+    return respondWithPromise ? await respondWithPromise : undefined;
+  }
+
+  return { dispatchInstall, dispatchFetch, cacheStore, fetchCalls, cachePutCalls };
 }
 
 test("docs/shell-assets.json lists exactly the same paths the service worker used to hardcode", () => {
@@ -173,4 +200,55 @@ test("install handler fetches shell-assets.json and precaches exactly those file
   const cachedFileLists = [...sw.cacheStore.values()];
   assert.equal(cachedFileLists.length, 1, "exactly one cache should be opened");
   assert.deepEqual(cachedFileLists[0], shellAssets);
+});
+
+test("a precached shell-asset path is cache-first and gets cached on a miss", async () => {
+  const sw = loadServiceWorker();
+
+  await sw.dispatchFetch("https://example.test/index.html");
+
+  assert.ok(sw.fetchCalls.includes("https://example.test/index.html"));
+  assert.deepEqual(sw.cachePutCalls, ["https://example.test/index.html"]);
+});
+
+// Regression test: curation-review.html and its own JS are deliberately
+// excluded from shell-assets.json (it's a live admin tool, not a cacheable
+// shell page), but before this fix the fetch handler cache-first'd *any*
+// same-origin GET, so it got opportunistically cached on first visit anyway
+// and never invalidated — a returning reviewer could get stuck on a JS
+// bundle from before a dashboard fix shipped (ADR-0022).
+test("a same-origin path that is not a precached shell asset passes straight to network and is never cached", async () => {
+  const sw = loadServiceWorker();
+
+  await sw.dispatchFetch("https://example.test/curation-review-ui.js");
+
+  assert.ok(sw.fetchCalls.includes("https://example.test/curation-review-ui.js"));
+  assert.deepEqual(sw.cachePutCalls, [], "a non-shell-asset response must never be cached");
+});
+
+test("the live broadcast schedule is still always network, never cached (ADR-0002)", async () => {
+  const sw = loadServiceWorker();
+
+  await sw.dispatchFetch("https://example.test/data/videos.json");
+
+  // The schedule-data branch responds via fetch(request) directly, without
+  // ever awaiting shellAssetPathsPromise — but that promise still starts
+  // eagerly the moment the worker's top-level code runs (module-eval time),
+  // regardless of what's dispatched afterward, so a "shell-assets.json"
+  // fetch is always present alongside it.
+  assert.ok(sw.fetchCalls.includes("https://example.test/data/videos.json"));
+  assert.deepEqual(sw.cachePutCalls, []);
+});
+
+test("a cross-origin request is never intercepted", async () => {
+  const sw = loadServiceWorker();
+
+  const result = await sw.dispatchFetch("https://www.youtube.com/iframe_api");
+
+  assert.equal(result, undefined, "fetch handler should not call respondWith for a cross-origin request");
+  assert.ok(
+    !sw.fetchCalls.includes("https://www.youtube.com/iframe_api"),
+    "the cross-origin URL itself must never be fetched by the service worker",
+  );
+  assert.deepEqual(sw.cachePutCalls, []);
 });

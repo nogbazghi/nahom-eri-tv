@@ -155,6 +155,9 @@ function createRecordingFakeClient({ currentBlocklistYaml = "existing\n" } = {})
     async mergePull(number) {
       calls.push({ method: "mergePull", number });
     },
+    async waitForMergeable(number) {
+      calls.push({ method: "waitForMergeable", number });
+    },
   };
 }
 
@@ -194,6 +197,7 @@ test("finishReview: when there are rejections, commits the trimmed videos.json a
       sha: "blocklist-sha",
       hasMessage: true,
     },
+    { method: "waitForMergeable", number: 5 },
     { method: "mergePull", number: 5 },
   ]);
 });
@@ -209,7 +213,10 @@ test("finishReview: when there are no rejections, duplicates, or deferred, skips
 
   await finishReview(client, runData, writeBackPayload, "2026-11-17");
 
-  assert.deepEqual(client.calls, [{ method: "mergePull", number: 7 }]);
+  assert.deepEqual(client.calls, [
+    { method: "waitForMergeable", number: 7 },
+    { method: "mergePull", number: 7 },
+  ]);
 });
 
 test("finishReview: builds the blocklist append from the branch's current content, not a stale load-time snapshot", async () => {
@@ -288,6 +295,7 @@ test("finishReview: a duplicate-only run removes the duplicate from videos.json 
       sha: "videos-sha",
       hasMessage: true,
     },
+    { method: "waitForMergeable", number: 11 },
     { method: "mergePull", number: 11 },
   ]);
   assert.ok(!client.calls.some((call) => call.path === "curation/blocklist.yaml"));
@@ -320,9 +328,46 @@ test("finishReview: a deferred-only run (nothing decided) removes the undecided 
       sha: "videos-sha",
       hasMessage: true,
     },
+    { method: "waitForMergeable", number: 15 },
     { method: "mergePull", number: 15 },
   ]);
   assert.ok(!client.calls.some((call) => call.path === "curation/blocklist.yaml"));
+});
+
+test("finishReview: waits for the PR to become mergeable before merging, not just immediately after the write-back commit (#143's 405)", async () => {
+  const client = createRecordingFakeClient();
+  const pr = { number: 143, headRef: "curation/weekly-update", headSha: "sha1" };
+  const runData = { pr, videosJson: { videos: [{ id: "a1" }, { id: "b2" }], schedules: {} } };
+  const writeBackPayload = {
+    approvedIds: ["a1"],
+    rejected: [{ id: "b2", reason: "off-topic" }],
+    duplicates: [],
+    deferred: [],
+  };
+
+  await finishReview(client, runData, writeBackPayload, "2026-11-17");
+
+  const waitIndex = client.calls.findIndex((call) => call.method === "waitForMergeable");
+  const mergeIndex = client.calls.findIndex((call) => call.method === "mergePull");
+  assert.ok(waitIndex !== -1, "finishReview must wait for mergeability before merging");
+  assert.ok(waitIndex < mergeIndex, "waitForMergeable must happen before mergePull, not after");
+});
+
+test("finishReview: a real conflict reported by waitForMergeable surfaces its error instead of attempting the merge", async () => {
+  const client = createRecordingFakeClient();
+  client.waitForMergeable = async (number) => {
+    client.calls.push({ method: "waitForMergeable", number });
+    throw new Error(`Pull request #${number} has a conflict and can't be merged automatically`);
+  };
+  const pr = { number: 21, headRef: "curation/weekly-update", headSha: "sha1" };
+  const runData = { pr, videosJson: { videos: [{ id: "a1" }], schedules: {} } };
+  const writeBackPayload = { approvedIds: ["a1"], rejected: [], duplicates: [], deferred: [] };
+
+  await assert.rejects(
+    () => finishReview(client, runData, writeBackPayload, "2026-11-17"),
+    /conflict/,
+  );
+  assert.ok(!client.calls.some((call) => call.method === "mergePull"), "must not attempt to merge after a conflict");
 });
 
 test("finishReview: rejected, duplicate, and deferred candidates are all removed from videos.json in one update, with only the rejected one blocklisted", async () => {

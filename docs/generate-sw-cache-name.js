@@ -2,7 +2,7 @@
 "use strict";
 
 // Derives sw.js's CACHE_NAME from the content of every shell-asset file
-// (ADR-0020, ticket #171). CACHE_NAME must only ever be produced by this
+// (ADR-0021, ticket #171). CACHE_NAME must only ever be produced by this
 // script — never hand-edited — so that changing a shell asset without
 // regenerating it is caught by CI instead of silently shipping a stale
 // shell (the #164/#168 incident).

@@ -56,6 +56,41 @@ test("discovers at least one dynamically-hidden element (sanity check on the dis
   );
 });
 
+// find-hidden-toggles.js is deliberately id-based (see its own comment): it
+// resolves a `.hidden = ` assignment back to a document.getElementById
+// binding. curation-review-ui.js's collapsible group list
+// (`<ul class="candidate-list">`) is instead created via createElement and
+// identified only by class, so it's invisible to that discovery step and
+// shipped without a restated `.candidate-list[hidden]` rule (ADR-0011) —
+// "Collapse all" / a group's own toggle silently did nothing. Asserted here
+// by hand, the same invariant the generated tests check per-id.
+test("a dynamically-created .candidate-list's [hidden] attribute actually controls its rendered display", async () => {
+  const page = await browser.newPage();
+  try {
+    await page.goto(`file://${path.join(DOCS_DIR, "curation-review.html")}`);
+    const result = await page.evaluate(() => {
+      const ul = document.createElement("ul");
+      ul.className = "candidate-list";
+      document.body.appendChild(ul);
+      ul.hidden = true;
+      const hiddenDisplay = getComputedStyle(ul).display;
+      ul.hidden = false;
+      const shownDisplay = getComputedStyle(ul).display;
+      ul.remove();
+      return { hiddenDisplay, shownDisplay };
+    });
+
+    assert.equal(
+      result.hiddenDisplay,
+      "none",
+      `.candidate-list[hidden] computed to display:${result.hiddenDisplay}, not none — some CSS rule outranks the UA stylesheet's [hidden] rule without restating it (see ADR-0011)`
+    );
+    assert.notEqual(result.shownDisplay, "none", ".candidate-list computed display:none even without [hidden] — it can never actually be shown");
+  } finally {
+    await page.close();
+  }
+});
+
 for (const id of discoveredIds) {
   test(`#${id}'s [hidden] attribute actually controls its rendered display`, async () => {
     const pages = htmlPagesContainingId(id);

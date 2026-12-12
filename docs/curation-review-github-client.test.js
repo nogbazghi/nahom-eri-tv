@@ -30,6 +30,57 @@ test("getFileContent: requests the raw media type and returns the body as plain 
   assert.equal(capturedAccept, "application/vnd.github.raw+json");
 });
 
+// Regression coverage for the #143 incident (ADR-0020): finishReview commits
+// the write-back, then immediately tried to merge — but branch protection's
+// required status checks can't have run yet against a commit seconds old, so
+// GitHub's merge endpoint reliably 405'd. waitForMergeable polls the PR's
+// mergeable_state through the two states a fresh commit passes through
+// ("unknown" while GitHub computes it, "blocked" while checks are still
+// running) before returning, so the caller only attempts the merge once it
+// can actually succeed.
+test("waitForMergeable: polls through 'unknown' then 'blocked' and returns once mergeable_state is 'clean'", async (t) => {
+  const states = ["unknown", "blocked", "clean"];
+  let callCount = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    const mergeable_state = states[callCount];
+    callCount++;
+    return { ok: true, json: async () => ({ mergeable_state }) };
+  });
+
+  const client = createGithubClient("fake-token");
+  await client.waitForMergeable(143, { pollIntervalMs: 1 });
+
+  assert.equal(callCount, 3, "should have polled until the third response, which was 'clean'");
+});
+
+test("waitForMergeable: throws immediately on a real conflict ('dirty'), without waiting out the timeout", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => ({
+    ok: true,
+    json: async () => ({ mergeable_state: "dirty" }),
+  }));
+
+  const client = createGithubClient("fake-token");
+
+  await assert.rejects(
+    () => client.waitForMergeable(99, { pollIntervalMs: 1, timeoutMs: 50 }),
+    /conflict/,
+  );
+});
+
+test("waitForMergeable: times out if mergeable_state never resolves out of 'blocked'", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => ({
+    ok: true,
+    json: async () => ({ mergeable_state: "blocked" }),
+  }));
+
+  const client = createGithubClient("fake-token");
+
+  await assert.rejects(
+    () => client.waitForMergeable(7, { pollIntervalMs: 1, timeoutMs: 20 }),
+    /[Tt]imed out/,
+  );
+});
+
 test("listOpenPulls: still uses the default JSON media type and parses a JSON body, unaffected by the raw-content fix", async (t) => {
   let capturedAccept;
   t.mock.method(globalThis, "fetch", async (url, options) => {
