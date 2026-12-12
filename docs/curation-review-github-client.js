@@ -104,5 +104,33 @@ export function createGithubClient(token) {
     async mergePull(number) {
       await request(`/pulls/${number}/merge`, { method: "PUT" });
     },
+
+    // Required status checks (branch protection) are evaluated against the
+    // PR's current head sha, which curation-review-writeback.js's finishReview
+    // just moved by committing the write-back via updateFile — those checks
+    // can't possibly have finished (or even started) running yet, so calling
+    // mergePull() right away reliably 405s ("Method Not Allowed if merge
+    // cannot be performed"). GitHub computes `mergeable`/`mergeable_state`
+    // asynchronously too, hence the "unknown" case below — see ADR-0020.
+    // Polls GET /pulls/{number} until the state resolves one way or the
+    // other, rather than retrying mergePull itself: a 405 carries no detail
+    // on *why*, while mergeable_state distinguishes "still computing/checks
+    // still running" (keep waiting) from "real conflict" (fail fast, clearly).
+    async waitForMergeable(number, { pollIntervalMs = 3000, timeoutMs = 120000 } = {}) {
+      const deadline = Date.now() + timeoutMs;
+      while (true) {
+        const pr = await request(`/pulls/${number}`);
+        if (pr.mergeable_state === "dirty") {
+          throw new Error(`Pull request #${number} has a conflict and can't be merged automatically`);
+        }
+        if (pr.mergeable_state !== "unknown" && pr.mergeable_state !== "blocked") {
+          return;
+        }
+        if (Date.now() >= deadline) {
+          throw new Error(`Timed out waiting for pull request #${number}'s required checks to finish`);
+        }
+        await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+      }
+    },
   };
 }
