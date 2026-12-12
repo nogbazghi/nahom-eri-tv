@@ -20,6 +20,12 @@
 // every other cache name, so a new deploy's worker takes over (skipWaiting +
 // clients.claim) and cleans up after itself silently on the next load, with
 // no "update available" prompt.
+//
+// The fetch handler below only cache-first's requests for paths actually
+// listed in SHELL_ASSETS (ADR-0020) — every other same-origin page (e.g.
+// curation-review.html and its own JS: a live admin tool that always needs
+// the network, deliberately left out of this list) passes straight through,
+// untouched, the same as a cross-origin request.
 
 const CACHE_NAME = "eri-tv-shell-v8";
 
@@ -63,6 +69,14 @@ const SHELL_ASSETS = [
 
 const SCHEDULE_DATA_PATTERN = /\/data\/videos\.json$/;
 
+// Resolved once, relative to the service worker's own URL — the same
+// resolution `cache.addAll` applies to each SHELL_ASSETS entry — so the
+// fetch handler can tell an actual shell asset's path apart from everything
+// else same-origin.
+const SHELL_ASSET_PATHS = new Set(
+  SHELL_ASSETS.map((path) => new URL(path, self.location).pathname),
+);
+
 self.addEventListener("install", (event) => {
   self.skipWaiting();
   event.waitUntil(
@@ -103,6 +117,13 @@ self.addEventListener("fetch", (event) => {
   // The live broadcast schedule is never cached (ADR-0002): always network,
   // never masked by a stale cached copy.
   if (SCHEDULE_DATA_PATTERN.test(requestUrl.pathname)) {
+    event.respondWith(fetch(request));
+    return;
+  }
+
+  // Not a precached shell asset (ADR-0020) — pass straight to network,
+  // same as a cross-origin request, never cache-first.
+  if (!SHELL_ASSET_PATHS.has(requestUrl.pathname)) {
     event.respondWith(fetch(request));
     return;
   }
