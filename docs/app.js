@@ -1,4 +1,5 @@
 import { selectLineupMessage } from "./offline-message.js";
+import { fetchLineupData } from "./lineup-data.js";
 import { t, onLanguageChange } from "./i18n-ui.js";
 import {
   currentPosition,
@@ -110,22 +111,19 @@ function slug(name) {
   return name.toLowerCase();
 }
 
-// Fetches the live lineup. Never throws — a network failure or a bad
-// response is recorded in lineupStatus instead, so callers always continue
-// on to applyLineupState() rather than leaving an unhandled rejection (see
-// ticket #9). data/videos.json is the live, actively-curated broadcast
-// schedule (ADR-0002) — fetched with no-store and never retried with stale
-// data on failure.
+// Loads the live lineup via lineup-data.js's shared fetchLineupData(). Never
+// throws — a network failure or a bad response is recorded in lineupStatus
+// instead, so callers always continue on to applyLineupState() rather than
+// leaving an unhandled rejection (see ticket #9). fetchLineupData() never
+// retries with stale data on failure.
 async function loadLineup() {
   try {
-    const res = await fetch("data/videos.json", { cache: "no-store" });
-    if (!res.ok) throw new Error(`videos.json responded with ${res.status}`);
-    const data = await res.json();
-    allVideos = data.videos || [];
-    schedules = data.schedules || {};
+    const data = await fetchLineupData();
+    allVideos = data.videos;
+    schedules = data.schedules;
     channelNames = Object.keys(schedules);
     pruneFavorites(channelNames);
-    liveEvents = data.liveEvents || [];
+    liveEvents = data.liveEvents;
     lineupStatus = "success";
   } catch (err) {
     lineupStatus = "error";
