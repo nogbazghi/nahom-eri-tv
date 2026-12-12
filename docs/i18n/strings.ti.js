@@ -48,6 +48,11 @@ export const strings = {
   // renderScheduleMessage()).
   lineupFailureMessage: "መደብ ምጽዓን ኣይተኻእለን። ግንኙነትካ ረጋግጽ እሞ ደጊምካ ፈትን።",
 
+  // Player-stall fallback (docs/app.js showPlayerStallFallback()), ticket
+  // #172. Best-effort draft — see the reviewer note at the top of this file.
+  playerStallMessage: "ቪድዮ ምጽዓን ኣይተኻእለን።",
+  playerStallRetryLabel: "ዳግም ንምፍታን ጠውቕ",
+
   // #cast-button (docs/cast-sender.js), ticket #39 — icon-only, so its
   // accessible name comes entirely from this aria-label.
   castButtonAriaLabel: "ናብ ተለቪዥን ልኣኽ",

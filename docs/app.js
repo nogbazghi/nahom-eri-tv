@@ -46,6 +46,17 @@ let casting = false;
 // moment real playback starts (playAt()).
 let lineupEmpty = false;
 
+// True once the player-stall fallback (ticket #172, part of spec #169) is
+// showing — tracked the same way lineupEmpty is, so a language toggle while
+// stalled can re-render its text without guessing from the DOM. Cleared only
+// by a real reload (the fallback's only exit), never set back to false by
+// this module itself.
+let playerStalled = false;
+// setTimeout id for the stall-detection window armed at startup, below;
+// cleared the moment onPlayerReady() actually fires. null once cleared (or
+// once it has already fired) so clearing twice is harmless.
+let playerStallTimeoutId = null;
+
 // Outcome of the most recent loadLineup() attempt — "success" or "error".
 // Paired with navigator.onLine by selectLineupMessage() (see
 // offline-message.js) to decide what, if anything, replaces the guide.
@@ -80,6 +91,9 @@ const badgeName = document.getElementById("badge-name");
 const badgeTitle = document.getElementById("badge-title");
 const unmuteButton = document.getElementById("unmute");
 const goLiveButton = document.getElementById("go-live");
+const playerStallFallback = document.getElementById("player-stall-fallback");
+const playerStallMessageEl = document.getElementById("player-stall-message");
+const playerStallRetryButton = document.getElementById("player-stall-retry");
 const guidePanel = document.getElementById("guide-panel");
 const guideRows = document.getElementById("guide-rows");
 const guideToggle = document.getElementById("guide-toggle");
@@ -662,10 +676,42 @@ function exitCastingView() {
 }
 
 function onPlayerReady() {
+  if (playerStallTimeoutId !== null) {
+    clearTimeout(playerStallTimeoutId);
+    playerStallTimeoutId = null;
+  }
   player.mute();
   playerReady = true;
   tryStartPlayback();
 }
+
+// Ticket #172 (part of spec #169): fires once PLAYER_STALL_TIMEOUT_MS has
+// elapsed with onPlayerReady() still not having run — regardless of *why*:
+// offline before the IFrame API script even loads, a stale cached shell
+// (the specific cause ticket #164 diagnosed), YouTube's own widget
+// misbehaving, anything. A blank #player left that way forever is a silent
+// failure from the viewer's perspective; this replaces it with a visible,
+// actionable affordance instead.
+const PLAYER_STALL_TIMEOUT_MS = 6000;
+
+function renderPlayerStallFallback() {
+  playerStallMessageEl.textContent = t("playerStallMessage");
+  playerStallRetryButton.textContent = t("playerStallRetryLabel");
+}
+
+function showPlayerStallFallback() {
+  playerStalled = true;
+  renderPlayerStallFallback();
+  playerStallFallback.hidden = false;
+}
+
+playerStallRetryButton.addEventListener("click", () => {
+  // A full reload, not a retry-in-place — simplest correct fix for a stuck
+  // player, and it also happens to pick up any pending Service Worker
+  // update along the way, for free (this ticket is independent of, and
+  // doesn't rely on, the separate cache-name/shell-asset work in #170/#171).
+  window.location.reload();
+});
 
 function onPlayerStateChange(event) {
   // Feeds the per-Channel watch-qualification tracking (ticket #115, part
@@ -723,6 +769,7 @@ function refreshChromeLanguage() {
   goLiveButton.textContent = t("goLiveLabel");
   if (guideOpen) renderGuide();
   if (lineupEmpty) showEmptyState();
+  if (playerStalled) renderPlayerStallFallback();
   renderScheduleMessage();
 }
 
@@ -832,6 +879,12 @@ if (window.ytIframeApiState.ready) {
 } else {
   window.ytIframeApiState.onReady = constructPlayer;
 }
+
+// Armed unconditionally here — not only after constructPlayer() runs — so
+// it also covers the case where the IFrame API script itself never arrives
+// at all (fully offline, say) and constructPlayer() is never called in the
+// first place. onPlayerReady() above is the only thing that clears it.
+playerStallTimeoutId = setTimeout(showPlayerStallFallback, PLAYER_STALL_TIMEOUT_MS);
 
 // Safari/WebKit blocks forced playback of the cross-origin YouTube iframe
 // above without a real user gesture (ADR-0018) — nothing in playerVars can

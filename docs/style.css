@@ -288,6 +288,52 @@ main {
   filter: grayscale(1) brightness(0.55);
 }
 
+/* Ticket #172 (part of spec #169) — a full takeover of #player-wrap, not an
+   overlay control: #unmute/#go-live below assume a video *is* playing
+   underneath them, which is exactly what isn't true here. z-index above
+   both of those (and #corner-badge) since there's nothing meaningful left
+   to see behind a player that never came up at all. */
+.player-stall-fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  padding: 1.5rem;
+  text-align: center;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+/* Same `[hidden]`-vs-author-styles conflict noted elsewhere in this file
+   (see .btn-cast[hidden] above, and ADR-0011/find-hidden-toggles.test.js,
+   which discovers and checks this automatically): .player-stall-fallback's
+   own `display: flex` would otherwise outrank the UA stylesheet's
+   `[hidden] { display: none }`. */
+.player-stall-fallback[hidden] {
+  display: none;
+}
+
+#player-stall-message {
+  max-width: 32ch;
+  font-size: clamp(var(--overlay-floor), calc(var(--overlay-floor) + (0.2rem * var(--overlay-mobile-scale))), 0.95rem);
+  color: var(--muted);
+}
+
+#player-stall-retry {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  cursor: pointer;
+  font-family: var(--font-body);
+  font-weight: 600;
+  padding: 0.5rem 1.2rem;
+}
+
 /* Shared touch-target minimum (~44px) for tappable buttons — see
    https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html */
 .touch-target {
