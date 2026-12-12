@@ -66,6 +66,7 @@ const PLAYER_STATE = { ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, UNSTARTED:
 // ever reaching the real, cross-origin YouTube iframe.
 function fakeIframeApiSource() {
   return `
+    window.__loadVideoByIdCalls = 0;
     window.YT = {
       PlayerState: ${JSON.stringify(PLAYER_STATE)},
       Player: function (elementId, config) {
@@ -80,7 +81,10 @@ function fakeIframeApiSource() {
         this.playVideo = function () { this._state = window.YT.PlayerState.PLAYING; };
         this.stopVideo = function () { this._state = window.YT.PlayerState.ENDED; };
         this.seekTo = function () {};
-        this.loadVideoById = function () { this._state = window.YT.PlayerState.PLAYING; };
+        this.loadVideoById = function () {
+          window.__loadVideoByIdCalls++;
+          this._state = window.YT.PlayerState.PLAYING;
+        };
         this.mute = function () { this._muted = true; };
         this.unMute = function () { this._muted = false; };
         this.isMuted = function () { return this._muted; };
@@ -221,6 +225,17 @@ test(`${ENTRY_PAGE} enables Go to Live once tuned, and 'l'/'m' keys work exactly
     await page.keyboard.press("m");
     const unmuteAfter = await page.evaluate(() => document.getElementById("unmute").textContent);
     assert.notEqual(unmuteAfter, unmuteBefore, "expected the 'm' shortcut to toggle the unmute button's label");
+
+    // "l" re-tunes the current channel to its live broadcast position
+    // (goLive()) — loadVideoById() firing again is the real, observable
+    // effect of that re-tune, the same contract app.js's own goLive() has.
+    const loadCallsBefore = await page.evaluate(() => window.__loadVideoByIdCalls);
+    await page.keyboard.press("l");
+    await page.waitForFunction(
+      (before) => window.__loadVideoByIdCalls > before,
+      loadCallsBefore,
+      { timeout: 2000 },
+    );
   } finally {
     await page.close();
   }
