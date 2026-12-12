@@ -98,6 +98,16 @@
       gap: 0.75rem;
     }
 
+    /* Same `display: flex`-vs-UA-stylesheet conflict as #pat-form above
+       (ADR-0011): curation-review-ui.js sets a collapsed group's
+       `<ul class="candidate-list">`.hidden, but since this element is
+       created via createElement (never document.getElementById), the
+       id-based discovery in find-hidden-toggles.js can't find it to flag
+       the missing restatement — restate it here by hand instead. */
+    .candidate-list[hidden] {
+      display: none;
+    }
+
     .candidate-row {
       display: flex;
       gap: 0.75rem;
