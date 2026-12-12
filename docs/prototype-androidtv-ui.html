@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PROTOTYPE — Android TV UI directions</title>
+<!--
+  Throwaway prototype (see /prototype skill). Answers one question: "what
+  should the Android TV UI look like" — specifically the restyle-vs-restructure
+  fork from the /ask-matt grilling session for the Android TV redesign.
+
+  Three structurally different directions, switchable via ?variant=a|b|c:
+    A — Restyle:    today's exact model (video + overlay guide), redone at TV
+                     scale with a FIXED viewport — the video never scrolls out
+                     of view, only the guide list scrolls internally. This is
+                     the direct fix for the reported "scrolling with the
+                     remote pushes the video off-screen and it never comes
+                     back" bug.
+    B — Side rail:  a persistent channel sidebar docked next to a
+                     permanently-visible video. No overlay/toggle at all.
+    C — Restructure: a Leanback-style home grid of channel tiles as a
+                     separate browse screen; selecting one opens a distinct
+                     full-screen player screen.
+
+  Real data: fetches the real docs/data/videos.json and groups by the real
+  `channels` field, same as app.js — not lorem ipsum. Variant C uses real
+  YouTube thumbnails (https://i.ytimg.com/vi/<id>/hqdefault.jpg) for honest
+  tile density.
+
+  Deliberate deviation from the /prototype skill's default switcher: it says
+  arrow keys should also cycle variants. Here, arrow keys ARE the thing under
+  test — they're the D-pad emulation (see docs/nav.js: a WebView translates
+  real D-pad presses into these same arrow-key keydown events) — so hijacking
+  them for the switcher would corrupt the exact interaction being judged.
+  The switcher is mouse/click only, plus digit keys 1/2/3.
+
+  Never linked from any real entry page or nav. Not meant to ship — fold the
+  winning direction into docs/androidtv.html (or a shared TV stylesheet) and
+  drop this file, keeping it only on the prototype's throwaway branch.
+-->
+<link rel="stylesheet" href="style.css" />
+<style>
+  /* Reset what style.css assumes about a scrolling phone/desktop document —
+     this prototype's whole premise is a fixed TV viewport. */
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  body {
+    display: block;
+    font-family: var(--font-body);
+  }
+
+  .proto-ribbon {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    background: #7a1f1f;
+    color: #fff;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    letter-spacing: 0.08em;
+    text-align: center;
+    padding: 0.25rem;
+    pointer-events: none;
+  }
+
+  .proto-stage {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+  }
+
+  .proto-stage > section {
+    position: absolute;
+    inset: 0;
+  }
+  /* #variantB sets display:grid at ID-selector specificity, which otherwise
+     beats the UA stylesheet's [hidden] { display: none } rule (attribute
+     selector, lower specificity) — without this, "hiding" B leaves it
+     visually gone but still in layout on top of A/C. */
+  .proto-stage > section[hidden] {
+    display: none !important;
+  }
+
+  /* ---------- shared bits ---------- */
+
+  .proto-video {
+    position: absolute;
+    inset: 0;
+    background: #000;
+  }
+  .proto-video iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+  }
+
+  .proto-badge {
+    position: absolute;
+    top: 2.5rem;
+    left: 2.5rem;
+    background: rgba(11, 11, 13, 0.72);
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    padding: 1rem 1.5rem;
+    max-width: 44%;
+  }
+  .proto-badge .num {
+    font-family: var(--font-mono);
+    color: var(--accent);
+    font-size: 1.1rem;
+  }
+  .proto-badge .name {
+    font-family: var(--font-display);
+    font-size: 2rem;
+    color: var(--fg);
+    margin-left: 0.75rem;
+  }
+  .proto-badge .title {
+    color: var(--muted);
+    font-size: 1.15rem;
+    margin-top: 0.35rem;
+  }
+
+  .proto-row {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    color: var(--fg);
+    font-family: var(--font-body);
+    padding: 1.1rem 1.5rem;
+    cursor: pointer;
+  }
+  .proto-row .chan-name {
+    font-family: var(--font-display);
+    font-size: 1.6rem;
+    display: block;
+  }
+  .proto-row .chan-count {
+    font-family: var(--font-mono);
+    font-size: 1rem;
+    color: var(--muted);
+  }
+  .proto-row:focus-visible,
+  .proto-row.is-focused {
+    outline: none;
+    background: var(--surface-2);
+    box-shadow: inset 0.4rem 0 0 var(--accent), 0 0 0 3px var(--accent);
+  }
+
+  /* ---------- A: restyle ---------- */
+
+  #variantA .proto-guide-toggle {
+    position: absolute;
+    bottom: 2.5rem;
+    left: 2.5rem;
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+    background: var(--surface-2);
+    border: 1px solid var(--accent);
+    color: var(--fg);
+    padding: 0.75rem 1.5rem;
+    border-radius: 0.5rem;
+  }
+  #variantA .proto-guide-toggle:focus-visible {
+    outline: 3px solid var(--accent);
+  }
+  #variantA .proto-guide-panel {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 56vh;
+    background: var(--surface);
+    border-top: 2px solid var(--accent);
+    transform: translateY(100%);
+    transition: transform 180ms ease;
+    display: flex;
+    flex-direction: column;
+  }
+  #variantA .proto-guide-panel.open {
+    transform: translateY(0);
+  }
+  #variantA .proto-guide-panel h2 {
+    font-family: var(--font-display);
+    color: var(--muted);
+    font-size: 1.1rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 1rem 1.5rem 0.5rem;
+    margin: 0;
+  }
+  #variantA .proto-guide-list {
+    overflow-y: auto;
+    flex: 1;
+  }
+
+  /* ---------- B: side rail ---------- */
+
+  #variantB {
+    display: grid;
+    grid-template-columns: 30vw 1fr;
+  }
+  #variantB .proto-sidebar {
+    background: var(--surface);
+    border-right: 2px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  #variantB .proto-sidebar h2 {
+    font-family: var(--font-display);
+    color: var(--accent);
+    font-size: 1.4rem;
+    padding: 1.5rem 1.5rem 0.75rem;
+    margin: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  #variantB .proto-guide-list {
+    overflow-y: auto;
+    flex: 1;
+  }
+  #variantB .proto-video {
+    position: relative;
+    inset: auto;
+    height: 100%;
+  }
+
+  /* ---------- C: restructure ---------- */
+
+  #variantC .proto-home {
+    position: absolute;
+    inset: 0;
+    overflow-y: auto;
+    padding: 2.5rem;
+  }
+  #variantC .proto-home h2 {
+    font-family: var(--font-display);
+    color: var(--muted);
+    font-size: 1rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin: 0 0 1.25rem;
+  }
+  #variantC .proto-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 1.5rem;
+  }
+  #variantC .proto-tile {
+    background: var(--surface);
+    border: 2px solid transparent;
+    border-radius: 0.6rem;
+    overflow: hidden;
+    cursor: pointer;
+    text-align: left;
+    color: var(--fg);
+    font-family: var(--font-body);
+    padding: 0;
+  }
+  #variantC .thumb-wrap {
+    position: relative;
+  }
+  #variantC .proto-tile img {
+    width: 100%;
+    display: block;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    background: var(--surface-2);
+  }
+  #variantC .proto-tile-preview {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+  #variantC .proto-tile .meta {
+    padding: 0.9rem 1.1rem;
+  }
+  #variantC .proto-tile .chan-name {
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+    display: block;
+  }
+  #variantC .proto-tile:focus-visible,
+  #variantC .proto-tile.is-focused {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent);
+  }
+  #variantC .proto-player {
+    position: absolute;
+    inset: 0;
+  }
+  #variantC .proto-back-hint {
+    position: absolute;
+    top: 2rem;
+    right: 2rem;
+    font-family: var(--font-mono);
+    font-size: 0.95rem;
+    color: var(--muted);
+    background: rgba(11, 11, 13, 0.72);
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    padding: 0.6rem 1rem;
+  }
+
+  /* ---------- switcher ---------- */
+
+  .proto-switcher {
+    position: fixed;
+    bottom: 1.25rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 200;
+    display: flex;
+    gap: 0.5rem;
+    background: #000;
+    border: 1px solid #555;
+    border-radius: 999px;
+    padding: 0.4rem;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.6);
+  }
+  .proto-switcher button {
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    background: transparent;
+    border: none;
+    color: #aaa;
+    padding: 0.5rem 1rem;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .proto-switcher button.active {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+</style>
+</head>
+<body>
+  <div class="proto-ribbon">PROTOTYPE — not real UI — docs/prototype-androidtv-ui.html</div>
+
+  <div class="proto-stage">
+
+    <!-- ===================== VARIANT A: RESTYLE ===================== -->
+    <section id="variantA" hidden>
+      <div class="proto-video">
+        <iframe data-player id="videoA" src="" allow="autoplay" title="video A"></iframe>
+      </div>
+      <div class="proto-badge">
+        <span class="num mono">01</span><span class="name" data-badge-name>—</span>
+        <div class="title" data-badge-title></div>
+      </div>
+      <button type="button" class="proto-guide-toggle" data-guide-toggle data-autofocus>Guide ▾</button>
+      <div class="proto-guide-panel" data-guide-panel>
+        <h2>Channels</h2>
+        <div class="proto-guide-list" data-guide-list></div>
+      </div>
+    </section>
+
+    <!-- ===================== VARIANT B: SIDE RAIL ===================== -->
+    <section id="variantB" hidden>
+      <div class="proto-sidebar">
+        <h2>Channels</h2>
+        <div class="proto-guide-list" data-guide-list data-autofocus></div>
+      </div>
+      <div class="proto-video">
+        <iframe data-player id="videoB" src="" allow="autoplay" title="video B"></iframe>
+        <div class="proto-badge">
+          <span class="num mono">01</span><span class="name" data-badge-name>—</span>
+          <div class="title" data-badge-title></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== VARIANT C: RESTRUCTURE ===================== -->
+    <section id="variantC" hidden>
+      <div class="proto-home" data-home>
+        <h2>Browse channels</h2>
+        <div class="proto-grid" data-grid data-autofocus></div>
+      </div>
+      <div class="proto-player" data-player-screen hidden>
+        <div class="proto-video">
+          <iframe data-player id="videoC" src="" allow="autoplay" title="video C"></iframe>
+        </div>
+        <div class="proto-back-hint">← Back to Home</div>
+      </div>
+    </section>
+
+  </div>
+
+  <div class="proto-switcher">
+    <button type="button" data-variant-btn="a">1 · Restyle</button>
+    <button type="button" data-variant-btn="b">2 · Side rail</button>
+    <button type="button" data-variant-btn="c">3 · Restructure</button>
+  </div>
+
+  <script type="module">
+    const VARIANTS = ["a", "b", "c"];
+
+    function groupChannels(videos) {
+      const map = new Map();
+      for (const v of videos) {
+        for (const c of v.channels || []) {
+          if (!map.has(c)) map.set(c, []);
+          map.get(c).push(v);
+        }
+      }
+      return [...map.entries()]
+        .map(([name, items]) => ({ name, items, count: items.length }))
+        .sort((a, b) => b.count - a.count);
+    }
+
+    function embedUrl(id) {
+      return `https://www.youtube.com/embed/${id}?autoplay=0&modestbranding=1&rel=0`;
+    }
+
+    async function main() {
+      const res = await fetch("data/videos.json");
+      const data = await res.json();
+      const channels = groupChannels(data.videos);
+
+      renderVariantA(channels);
+      renderVariantB(channels);
+      renderVariantC(channels);
+
+      setVariant(new URLSearchParams(location.search).get("variant") || "a");
+    }
+
+    function setVariant(v) {
+      if (!VARIANTS.includes(v)) v = "a";
+      for (const name of VARIANTS) {
+        document.getElementById("variant" + name.toUpperCase()).hidden = name !== v;
+      }
+      for (const btn of document.querySelectorAll("[data-variant-btn]")) {
+        btn.classList.toggle("active", btn.dataset.variantBtn === v);
+      }
+      const url = new URL(location.href);
+      url.searchParams.set("variant", v);
+      history.replaceState(null, "", url);
+
+      // Elements can't receive focus while their section still has
+      // [hidden] on it (display:none), so the initial focus for whichever
+      // variant is now visible has to be (re)applied here, after the
+      // show/hide toggle above — not once, at render time.
+      const target = document.querySelector(`#variant${v.toUpperCase()} [data-autofocus]`);
+      if (target) target.focus();
+    }
+
+    for (const btn of document.querySelectorAll("[data-variant-btn]")) {
+      btn.addEventListener("click", () => setVariant(btn.dataset.variantBtn));
+    }
+    document.addEventListener("keydown", (e) => {
+      if (["1", "2", "3"].includes(e.key)) setVariant(VARIANTS[Number(e.key) - 1]);
+    });
+
+    // ---- roving focus over a vertical list (the actual D-pad emulation) ----
+    function rovingList(container, rows, onActivate) {
+      let i = 0;
+      function paint() {
+        rows.forEach((r, idx) => r.el.classList.toggle("is-focused", idx === i));
+        rows[i].el.scrollIntoView({ block: "nearest" });
+      }
+      container.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowDown") { i = Math.min(i + 1, rows.length - 1); paint(); e.preventDefault(); }
+        else if (e.key === "ArrowUp") { i = Math.max(i - 1, 0); paint(); e.preventDefault(); }
+        else if (e.key === "Enter") { onActivate(rows[i], i); }
+      });
+      rows.forEach((r, idx) => r.el.addEventListener("click", () => onActivate(r, idx)));
+      paint();
+    }
+
+    function makeRow(ch) {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = "proto-row";
+      el.tabIndex = -1;
+      el.innerHTML = `<span class="chan-name">${ch.name}</span><span class="chan-count">${ch.count} videos</span>`;
+      return el;
+    }
+
+    function tuneBadge(root, ch) {
+      root.querySelector("[data-badge-name]").textContent = ch.name;
+      root.querySelector("[data-badge-title]").textContent = ch.items[0].title;
+    }
+
+    // ---------------- A ----------------
+    function renderVariantA(channels) {
+      const root = document.getElementById("variantA");
+      const list = root.querySelector("[data-guide-list]");
+      const panel = root.querySelector("[data-guide-panel]");
+      const toggle = root.querySelector("[data-guide-toggle]");
+      const player = root.querySelector("#videoA");
+
+      const rows = channels.map((ch) => ({ ch, el: makeRow(ch) }));
+      rows.forEach((r) => list.appendChild(r.el));
+
+      function select(r) {
+        tuneBadge(root, r.ch);
+        player.src = embedUrl(r.ch.items[0].id);
+        panel.classList.remove("open");
+        toggle.focus();
+      }
+
+      function openPanel() {
+        panel.classList.add("open");
+        list.focus();
+      }
+
+      toggle.addEventListener("click", openPanel);
+      toggle.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowDown" || e.key === "Enter") { openPanel(); e.preventDefault(); }
+      });
+      list.tabIndex = 0;
+      list.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") { panel.classList.remove("open"); toggle.focus(); }
+      });
+
+      rovingList(list, rows, select);
+      select(rows[0]);
+      // NOTE: the video (#videoA) is a sibling of the guide panel, pinned by
+      // .proto-stage > section { position:absolute; inset:0 }. Only
+      // .proto-guide-list scrolls (overflow-y:auto) — the video element
+      // itself never moves, no matter how far down the guide list you go.
+      // This is the direct fix for the reported bug.
+    }
+
+    // ---------------- B ----------------
+    function renderVariantB(channels) {
+      const root = document.getElementById("variantB");
+      const list = root.querySelector("[data-guide-list]");
+      const player = root.querySelector("#videoB");
+
+      const rows = channels.map((ch) => ({ ch, el: makeRow(ch) }));
+      rows.forEach((r) => list.appendChild(r.el));
+
+      function select(r) {
+        tuneBadge(root, r.ch);
+        player.src = embedUrl(r.ch.items[0].id);
+      }
+
+      list.tabIndex = 0;
+      rovingList(list, rows, select);
+      select(rows[0]);
+      // The sidebar's channel list scrolls internally; the video column is a
+      // separate grid track that's always fully on-screen — same guarantee
+      // as A, with no overlay/toggle step at all.
+    }
+
+    // ---------------- C ----------------
+    function renderVariantC(channels) {
+      const root = document.getElementById("variantC");
+      const grid = root.querySelector("[data-grid]");
+      const homeEl = root.querySelector("[data-home]");
+      const playerScreen = root.querySelector("[data-player-screen]");
+      const player = root.querySelector("#videoC");
+
+      const tiles = channels.map((ch) => {
+        const el = document.createElement("button");
+        el.type = "button";
+        el.className = "proto-tile";
+        el.tabIndex = -1;
+        const thumb = ch.items[0].id;
+        el.innerHTML = `
+          <div class="thumb-wrap">
+            <img src="https://i.ytimg.com/vi/${thumb}/hqdefault.jpg" alt="" loading="lazy" />
+          </div>
+          <div class="meta">
+            <span class="chan-name">${ch.name}</span>
+          </div>`;
+        const t = { ch, el, mediaEl: el.querySelector(".thumb-wrap"), previewEl: null, previewTimer: null };
+        // Hover (mouse) and landing-on-with-the-remote (keyboard focus, wired
+        // below in the grid's own keydown handler) both trigger the preview —
+        // "hover" has no TV equivalent, D-pad focus is the real trigger there.
+        el.addEventListener("mouseenter", () => schedulePreview(t));
+        el.addEventListener("mouseleave", () => stopPreview(t));
+        return t;
+      });
+      tiles.forEach((t) => grid.appendChild(t.el));
+
+      // Debounced so flicking across several tiles quickly doesn't fire a
+      // burst of real YouTube embed requests for tiles you never settle on.
+      function schedulePreview(t) {
+        stopPreview(t);
+        t.previewTimer = setTimeout(() => startPreview(t), 200);
+      }
+      function startPreview(t) {
+        if (t.previewEl) return;
+        const id = t.ch.items[0].id;
+        const iframe = document.createElement("iframe");
+        iframe.className = "proto-tile-preview";
+        iframe.src = `https://www.youtube.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&controls=0&modestbranding=1&rel=0`;
+        iframe.allow = "autoplay";
+        t.mediaEl.appendChild(iframe);
+        t.previewEl = iframe;
+      }
+      function stopPreview(t) {
+        if (t.previewTimer) { clearTimeout(t.previewTimer); t.previewTimer = null; }
+        if (t.previewEl) { t.previewEl.remove(); t.previewEl = null; }
+      }
+
+      function openPlayer(t) {
+        stopPreview(t);
+        player.src = embedUrl(t.ch.items[0].id);
+        homeEl.hidden = true;
+        playerScreen.hidden = false;
+        playerScreen.focus();
+      }
+      function backToHome() {
+        player.src = "";
+        playerScreen.hidden = true;
+        homeEl.hidden = false;
+        grid.focus();
+      }
+
+      playerScreen.tabIndex = 0;
+      playerScreen.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" || e.key === "Backspace") backToHome();
+      });
+
+      // 2D grid roving focus: Left/Right move within the implicit row,
+      // Up/Down jump by the current column count (read from layout).
+      let i = 0;
+      function cols() {
+        const first = tiles[0].el.getBoundingClientRect();
+        return Math.max(1, Math.round(grid.getBoundingClientRect().width / first.width));
+      }
+      function paint() {
+        tiles.forEach((t, idx) => t.el.classList.toggle("is-focused", idx === i));
+        tiles[i].el.scrollIntoView({ block: "nearest" });
+      }
+      grid.tabIndex = 0;
+      grid.addEventListener("keydown", (e) => {
+        const c = cols();
+        const prev = i;
+        if (e.key === "ArrowRight") i = Math.min(i + 1, tiles.length - 1);
+        else if (e.key === "ArrowLeft") i = Math.max(i - 1, 0);
+        else if (e.key === "ArrowDown") i = Math.min(i + c, tiles.length - 1);
+        else if (e.key === "ArrowUp") i = Math.max(i - c, 0);
+        else if (e.key === "Enter") { openPlayer(tiles[i]); return; }
+        else return;
+        e.preventDefault();
+        paint();
+        if (i !== prev) {
+          stopPreview(tiles[prev]);
+          schedulePreview(tiles[i]);
+        }
+      });
+      tiles.forEach((t) => t.el.addEventListener("click", () => openPlayer(t)));
+      paint();
+    }
+
+    main();
+  </script>
+</body>
+</html>
