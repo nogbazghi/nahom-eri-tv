@@ -307,6 +307,12 @@ test(`${ENTRY_PAGE} shows a muted preview clip on focus, replacing the thumbnail
     const previewSrc = await page.$eval(`${tileSelector} iframe.tv-tile-preview`, (el) => el.src);
     assert.ok(previewSrc.includes("mute=1"), "expected the preview clip to always be muted");
     assert.ok(previewSrc.includes("autoplay=1"), "expected the preview clip to autoplay");
+    // The preview must agree with the Player screen on *where* in the video
+    // it is, not just which video (spec #187's own decision) — asserting a
+    // start= param exists at all is the regression guard for the actual bug
+    // this caught: the embed URL previously had none, always restarting
+    // every preview at 0:00 regardless of the real broadcast position.
+    assert.match(previewSrc, /[?&]start=\d+/, "expected the preview clip to seek to the real broadcast offset");
 
     await page.keyboard.press("ArrowRight"); // move focus away
     await page.waitForFunction(

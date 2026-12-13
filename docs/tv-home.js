@@ -103,14 +103,20 @@ function applyLineupState() {
 
 // Wires a tile's preview-clip behavior: landing on it (D-pad/keyboard focus
 // or mouse hover) replaces its thumbnail with a short, always-muted preview
-// of `getVideoId()`'s current value — recomputed fresh at the moment the
-// clip actually starts, not merely whatever was true when the tile was
-// built, so it matches "what's actually airing right now" even if the tile
-// has sat focused/hovered for a while before the debounce fires. Moving off
-// reverts to the thumbnail. Always muted regardless of the Player screen's
-// own mute state (ADR-0018) — there's no audio expectation on this screen,
-// so this isn't an autoplay-policy concern, just a fixed mute=1.
-function wirePreview(tile, mediaEl, getVideoId) {
+// of `getPreviewTarget()`'s current value — recomputed fresh at the moment
+// the clip actually starts, not merely whatever was true when the tile was
+// built, so both the video *and* the position within it match "what's
+// actually airing right now" even if the tile has sat focused/hovered for a
+// while before the debounce fires. The Player screen (tv-player.js's
+// playAt()) seeks the same way via loadVideoById's startSeconds — spec
+// #187's own decision that "both the preview clip and the Player screen's
+// actual playback use channelNowState" means agreeing on *where* in the
+// video, not just *which* video, so the embed's start= param carries the
+// same offset. Moving off reverts to the thumbnail. Always muted regardless
+// of the Player screen's own mute state (ADR-0018) — there's no audio
+// expectation on this screen, so this isn't an autoplay-policy concern,
+// just a fixed mute=1.
+function wirePreview(tile, mediaEl, getPreviewTarget) {
   let timer = null;
   let iframe = null;
 
@@ -127,11 +133,14 @@ function wirePreview(tile, mediaEl, getVideoId) {
 
   function startPreview() {
     if (iframe) return;
-    const videoId = getVideoId();
-    if (!videoId) return;
+    const target = getPreviewTarget();
+    if (!target) return;
+    const { videoId, startSeconds } = target;
     iframe = document.createElement("iframe");
     iframe.className = "tv-tile-preview";
-    iframe.src = `https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&loop=1&playlist=${videoId}&controls=0&modestbranding=1&rel=0`;
+    iframe.src =
+      `https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&loop=1&playlist=${videoId}` +
+      `&start=${Math.floor(startSeconds)}&controls=0&modestbranding=1&rel=0`;
     iframe.setAttribute("allow", "autoplay");
     iframe.tabIndex = -1;
     mediaEl.appendChild(iframe);
@@ -208,7 +217,7 @@ function buildChannelTile(name) {
   thumb.src = thumbnailUrl(videos[index].id);
   wirePreview(tile, media, () => {
     const now = channelNowState(name);
-    return now.index === -1 ? null : now.videos[now.index].id;
+    return now.index === -1 ? null : { videoId: now.videos[now.index].id, startSeconds: now.offset };
   });
   wireActivation(tile);
   tile.addEventListener("click", () => openPlayerScreen(name));
@@ -223,7 +232,9 @@ function buildLiveEventTile(event) {
   const { tile, thumb, nameEl, media } = buildTileShell();
   nameEl.textContent = `🔴 ${event.displayName}`;
   thumb.src = thumbnailUrl(event.id);
-  wirePreview(tile, media, () => event.id);
+  // No lineup/offset to seek within — same "just that one video, from the
+  // start" contract as tv-player.js's own playLiveEvent().
+  wirePreview(tile, media, () => ({ videoId: event.id, startSeconds: 0 }));
   return tile;
 }
 
