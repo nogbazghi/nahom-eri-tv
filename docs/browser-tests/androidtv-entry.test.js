@@ -260,6 +260,39 @@ test(`${ENTRY_PAGE} moves focus through the 2D tile grid with the D-pad-equivale
   }
 });
 
+// Regression guardrail: getColumnCount() derives the grid's column count
+// from rendered layout (gridWidth/tileWidth), which must account for the
+// grid's own column gap or it overcounts columns once enough accumulated
+// gap width is involved — a viewport wide enough for many columns (a real
+// 4K TV, not just this headless browser's default size) is exactly where
+// that miscount would have put Up/Down one tile off from the column
+// directly above/below. Checked geometrically (bounding boxes), not by
+// re-deriving the column-count formula here too.
+test(`${ENTRY_PAGE} ArrowDown/ArrowRight land on the tile directly below/right, even at a wide TV viewport`, async () => {
+  const page = await browser.newPage({ viewport: { width: 3840, height: 2160 } });
+  try {
+    await gotoEntryPage(page);
+
+    await page.keyboard.press("ArrowRight"); // establish initial focus
+    const startBox = await page.evaluate(() => document.activeElement.getBoundingClientRect().toJSON());
+
+    await page.keyboard.press("ArrowDown");
+    const downBox = await page.evaluate(() => document.activeElement.getBoundingClientRect().toJSON());
+    assert.ok(
+      Math.abs(downBox.left - startBox.left) < 2,
+      `expected ArrowDown to land directly below the same column (left ${startBox.left} vs ${downBox.left})`,
+    );
+    assert.ok(downBox.top > startBox.top, "expected ArrowDown to move to a lower row");
+
+    await page.keyboard.press("ArrowRight");
+    const rightBox = await page.evaluate(() => document.activeElement.getBoundingClientRect().toJSON());
+    assert.ok(Math.abs(rightBox.top - downBox.top) < 2, "expected ArrowRight to stay in the same row");
+    assert.ok(rightBox.left > downBox.left, "expected ArrowRight to move further right");
+  } finally {
+    await page.close();
+  }
+});
+
 test(`${ENTRY_PAGE} shows a muted preview clip on focus, replacing the thumbnail, and removes it on blur`, async () => {
   const page = await browser.newPage();
   try {

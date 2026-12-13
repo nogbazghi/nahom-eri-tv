@@ -272,13 +272,23 @@ function renderHome() {
 // is responsive (ticket #190's own requirement). Any tile's own group works
 // as the sample: every .tv-grid shares the same grid-template-columns
 // (see tv.css), so the column count is the same constant everywhere.
+//
+// Must account for the grid's own column gap, not just divide the grid's
+// width by one tile's: with N equal-width columns of width `tileWidth` and
+// (N-1) gaps of `gap` between them, gridWidth = N*tileWidth + (N-1)*gap, so
+// N = (gridWidth + gap) / (tileWidth + gap) — ignoring `gap` here
+// overcounts columns (treats part of the gap as if it were more tile
+// width) once accumulated gap width is large enough, which only shows up
+// at wide viewports/enough columns to matter.
 function getColumnCount() {
   const tiles = Array.from(gridEl.querySelectorAll(".tv-tile"));
   if (tiles.length === 0) return 1;
   const grid = tiles[0].closest(".tv-grid");
   const tileWidth = tiles[0].getBoundingClientRect().width;
   if (!grid || tileWidth === 0) return 1;
-  return Math.max(1, Math.round(grid.getBoundingClientRect().width / tileWidth));
+  const gap = parseFloat(getComputedStyle(grid).columnGap) || 0;
+  const gridWidth = grid.getBoundingClientRect().width;
+  return Math.max(1, Math.round((gridWidth + gap) / (tileWidth + gap)));
 }
 
 const gridNav = createGridNav({
