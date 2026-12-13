@@ -44,10 +44,14 @@ body {
 }
 
 /* The offline/lineup-error message (ticket #9, carried over unchanged in
-   meaning) replaces the player on this screen, the same way the
-   player-stall fallback already does — there's no guide/toolbar below the
-   player here for a small status bar to sit in. */
-#schedule-message {
+   meaning) replaces whichever screen it's showing on — #schedule-message
+   inside #player-wrap (ticket #189) and #tv-home-message inside
+   #tv-home-screen (ticket #190) both carry this same .schedule-message
+   class, since both are "this screen's content area is replaced by a
+   message" the same way the player-stall fallback already is. Targeting
+   the shared class instead of either id keeps this one ruleset instead of
+   duplicating it per screen. */
+.schedule-message {
   position: absolute;
   inset: 0;
   z-index: 2;
@@ -61,7 +65,7 @@ body {
   font-size: 1.3rem;
 }
 
-#schedule-message[hidden] {
+.schedule-message[hidden] {
   display: none;
 }
 
@@ -123,4 +127,133 @@ body {
 #player-stall-retry {
   font-size: 1.1rem;
   padding: 0.75rem 1.75rem;
+}
+
+/* ---------- Home screen: tile grid, groups, language toggle ---------- */
+
+/* Unlike #tv-player-screen, this screen's own content (the tile groups) can
+   genuinely be taller than the viewport once there are enough channels —
+   overflow-y:auto here is the "basic layout sanity check" ticket #189
+   covered for the Player screen; this screen's own scroll-interaction
+   coverage is this ticket's (#190) browser test's job, not a scroll bug to
+   avoid. The *page* (html/body, above) still never scrolls — only this
+   screen's own box does, the same "video/background pinned, only a list
+   scrolls" shape as ADR-0023's winning direction. */
+#tv-home-screen {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  padding: 3rem 3rem 2rem;
+}
+
+#tv-home-screen[hidden] {
+  display: none;
+}
+
+/* Corner control for ticket #190's language toggle (user story #12 of spec
+   #187) — i18n-ui.js wires #lang-toggle's click handler and label the same
+   way it already does on every other platform; only this TV-scale position
+   is new. */
+.tv-lang-toggle {
+  position: fixed;
+  top: 2rem;
+  right: 3rem;
+  z-index: 3;
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  letter-spacing: 0.05em;
+  color: var(--accent-ink);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  padding: 0.6rem 1.3rem;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.tv-lang-toggle:focus-visible {
+  outline: 3px solid var(--fg);
+  outline-offset: 3px;
+}
+
+.tv-group {
+  margin: 0 0 2.5rem;
+}
+
+.tv-group-heading {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 1.25rem;
+}
+
+.tv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1.75rem;
+}
+
+.tv-tile {
+  background: var(--surface);
+  border: 2px solid transparent;
+  border-radius: 0.6rem;
+  overflow: hidden;
+  cursor: pointer;
+  text-align: left;
+  color: var(--fg);
+  font-family: var(--font-body);
+  padding: 0;
+}
+
+/* Nothing scheduled on this Channel right now — same greyed-out treatment
+   as #player-wrap.is-unavailable, and the same aria-disabled convention
+   app.js's own unavailable guide rows use (channel-availability.js is the
+   single shared source of truth both read from). */
+.tv-tile[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.tv-tile-media {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: var(--surface-2);
+}
+
+.tv-tile-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* The preview clip (docs/tv-home.js) replaces the thumbnail <img> in place,
+   on top of it rather than swapping it out — simpler than juggling the
+   image's own hidden state, and the image is still there underneath the
+   instant the clip is removed on blur/mouseleave. */
+.tv-tile-preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.tv-tile-meta {
+  padding: 0.9rem 1.2rem;
+}
+
+.tv-tile-name {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+}
+
+/* Same :focus-visible-only reasoning as style.css's .guide-row — tiles are
+   focused entirely via script (nav.js's createGridNav), never by mouse
+   click alone needing to be excluded. */
+.tv-tile:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent), 0 0 0 4px rgba(224, 184, 75, 0.25);
 }

@@ -10,18 +10,20 @@
 // with how a Channel switch/tune is actually computed elsewhere, without
 // touching app.js itself or anything that depends on it unmodified.
 //
-// No Home screen exists yet (that's ticket #190) — this screen opens
-// directly to the same initial-channel selection app.js's own
-// pickInitialChannel() uses (see pickInitialChannel() below, deliberately
-// duplicated rather than extracted: it's temporary entry behavior ticket
-// #190 supersedes once a Home screen exists to select a Channel from
-// instead, not a seam worth sharing). Live events and Favorites are
-// Home-screen concerns (grouping Channel tiles) with nothing to show on a
-// screen that's always tuned to exactly one Channel, so neither
-// live-events.js nor favorites.js is imported here. Casting is likewise
-// absent entirely — this is a native TV app's own entry page, never a
-// Cast sender (spec #180) — so there's no cast-sender.js import and no
-// "neritv:channel"/"neritv:cast-session" event wiring to keep in sync.
+// The Android TV Home screen (ticket #190, docs/tv-home.js) is this
+// screen's entry point: selecting a Channel tile there opens this screen
+// already tuned to that Channel, and this screen's own Back/Escape returns
+// to Home. The two screens deliberately never import each other — they
+// coordinate purely via two custom document events ("neritv:open-player",
+// "neritv:close-player"), the same decoupling idiom app.js already uses for
+// cast-sender.js ("neritv:channel"/"neritv:cast-session") so neither side
+// needs to know the other's internals, just the event contract. Live events
+// and Favorites are Home-screen concerns (grouping Channel tiles) with
+// nothing to show on a screen that's always tuned to exactly one Channel,
+// so neither live-events.js nor favorites.js is imported here. Casting is
+// likewise absent entirely — this is a native TV app's own entry page,
+// never a Cast sender (spec #180) — so there's no cast-sender.js import and
+// no "neritv:channel"/"neritv:cast-session" event wiring to keep in sync.
 import { fetchLineupData } from "./lineup-data.js";
 import { selectLineupMessage } from "./offline-message.js";
 import { t, onLanguageChange } from "./i18n-ui.js";
@@ -42,6 +44,12 @@ let currentIndex = -1;
 let player = null;
 let playerReady = false;
 
+// The Channel most recently requested via "neritv:open-player", waiting on
+// whichever of playerReady/lineupStatus isn't ready yet — see attemptTune()
+// below. Cleared the moment a tune actually starts; null the rest of the
+// time, including while this screen isn't even open.
+let pendingChannel = null;
+
 // Mirrors app.js's own lineupEmpty/playerStalled tracking — kept so a
 // language toggle can re-render whichever of these is currently showing
 // without guessing from the DOM (see refreshChromeLanguage() below).
@@ -52,6 +60,7 @@ let playerStallTimeoutId = null;
 let lineupStatus = "success";
 let scheduleMessage = null;
 
+const playerScreenEl = document.getElementById("tv-player-screen");
 const playerWrap = document.getElementById("player-wrap");
 const badgeNum = document.getElementById("badge-num");
 const badgeName = document.getElementById("badge-name");
@@ -62,10 +71,6 @@ const playerStallFallback = document.getElementById("player-stall-fallback");
 const playerStallMessageEl = document.getElementById("player-stall-message");
 const playerStallRetryButton = document.getElementById("player-stall-retry");
 const scheduleMessageEl = document.getElementById("schedule-message");
-
-function slug(name) {
-  return name.toLowerCase();
-}
 
 function channelNowState(channelName) {
   return channelNowStatePure(allVideos, schedules, channelName);
@@ -94,46 +99,57 @@ function renderScheduleMessage() {
 // the offline/schedule-failure message should replace the player — see
 // tv.css for how #schedule-message is laid out as a full takeover of
 // #player-wrap on this screen, the Player-screen equivalent of app.js's
-// "message replaces the guide" treatment.
+// "message replaces the guide" treatment. In practice the Home screen
+// (docs/tv-home.js) already fetches the same lineup to build its tile grid
+// and gates tile selection on that succeeding, so this screen's own
+// schedule-failure message is a defense-in-depth fallback for this
+// screen's independent fetch failing on its own, not the common path.
 function applyLineupState() {
   scheduleMessage = selectLineupMessage({ online: navigator.onLine, status: lineupStatus });
   renderScheduleMessage();
 
   if (scheduleMessage) return; // nothing to play until this clears
 
-  tryStartPlayback();
+  attemptTune();
 }
 
-function tryStartPlayback() {
+// Fires once both halves of this screen's own startup are ready
+// (playerReady, via onPlayerReady; lineupStatus, via loadLineup()) AND a
+// Channel has actually been requested — these three gates resolve
+// independently and in any order: the Home screen can dispatch
+// "neritv:open-player" before this screen's own lineup fetch or YouTube
+// player construction have finished (they're each a separate network
+// round-trip), so the request is remembered in pendingChannel until
+// whichever is still outstanding catches up.
+function attemptTune() {
   if (!playerReady) return;
-  if (currentChannel !== null) return; // already playing, e.g. a later retry
   if (lineupStatus !== "success") return;
+  if (pendingChannel === null) return;
 
-  const initialChannel = pickInitialChannel();
-  if (initialChannel === null) {
-    showEmptyState();
-    return;
-  }
-  tuneChannel(initialChannel);
+  const channel = pendingChannel;
+  pendingChannel = null;
+  tuneChannel(channel);
 }
 
-// Identical selection logic to app.js's pickInitialChannel() — see the
-// module comment above for why this is deliberately duplicated rather
-// than shared.
-function pickInitialChannel() {
-  if (channelNames.length === 0) return null;
+// The Home screen (ticket #190) dispatches this on tile selection, already
+// having hidden itself — see the module comment above for the event
+// contract. Always re-tunes, even to the Channel already showing: selecting
+// a tile means "show me this Channel's real live position right now", the
+// same semantics as app.js's switchChannel() re-selecting the current
+// channel (e.g. via Go to Live).
+document.addEventListener("neritv:open-player", (event) => {
+  playerScreenEl.hidden = false;
+  pendingChannel = event.detail.channel;
+  attemptTune();
+});
 
-  const params = new URLSearchParams(window.location.search);
-  const requested = params.get("channel");
-  if (requested) {
-    const match = channelNames.find((name) => slug(name) === requested.toLowerCase());
-    if (match) return match;
-  }
-
-  const defaultChannel = channelNames.find((name) => schedules[name] && schedules[name].default);
-  if (defaultChannel) return defaultChannel;
-
-  return channelNames[0];
+// Returns to the Home screen — this screen hides itself and lets Home react
+// to the matching "neritv:close-player" event, rather than reaching into
+// Home's own DOM directly (same mutual-ignorance contract as the open side
+// above).
+function closePlayerScreen() {
+  playerScreenEl.hidden = true;
+  document.dispatchEvent(new CustomEvent("neritv:close-player"));
 }
 
 function setBadge({ num, name, title }) {
@@ -217,7 +233,7 @@ function onPlayerReady() {
   }
   player.mute();
   playerReady = true;
-  tryStartPlayback();
+  attemptTune();
 }
 
 // Same stall window as app.js's PLAYER_STALL_TIMEOUT_MS (ticket #172, part
@@ -293,9 +309,16 @@ goLiveButton.addEventListener("click", goLive);
 // Same "m"/"l" keyboard shortcuts as app.js — real TV remotes have no
 // direct equivalent for these (same situation already true of today's
 // androidtv.html, which reused app.js verbatim), kept for parity rather
-// than dropped silently. No guide to open/close on this screen, so unlike
-// app.js there's nothing for the arrow keys or Escape to do here yet.
+// than dropped silently. Escape is this screen's Back — the same key the
+// native Android Back-button bridge dispatches as a synthetic keydown
+// (ticket #183; updating that bridge to target this screen instead of the
+// old #guide-panel is ticket #191, not this one) — returning to the Home
+// screen ticket #190 added, mirroring app.js's own Escape-closes-guide
+// convention. No arrow-key handling here: this screen has nothing to move
+// focus through.
 document.addEventListener("keydown", (event) => {
+  if (playerScreenEl.hidden) return; // the Home screen owns input while it's showing
+
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
 
   if (key === "m") {
@@ -305,11 +328,16 @@ document.addEventListener("keydown", (event) => {
 
   if (key === "l") {
     goLive();
+    return;
+  }
+
+  if (event.key === "Escape") {
+    closePlayerScreen();
   }
 });
 
 // Creating the player and loading the lineup are independent of each
-// other (see tryStartPlayback() above) — same race as app.js's own
+// other (see attemptTune() above) — same race as app.js's own
 // constructPlayer() wiring.
 function constructPlayer() {
   player = new YT.Player("player", {

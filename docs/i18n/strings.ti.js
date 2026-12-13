@@ -32,6 +32,12 @@ export const strings = {
   // of this file.
   favoritesSectionLabel: "ፍሉያት",
 
+  // Android TV Home screen's remaining two tile-group headings
+  // (docs/tv-home.js, ticket #190). Best-effort draft — see the reviewer
+  // note at the top of this file.
+  liveEventsSectionLabel: "ቀጥታ ፍጻመታት",
+  channelsSectionLabel: "ቻነላት",
+
   // Corner badge empty state (docs/app.js showEmptyState()).
   nothingInLineupLabel: "ገና ኣብ መስርዕ የለን",
 

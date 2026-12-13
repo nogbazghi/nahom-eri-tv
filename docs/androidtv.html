@@ -19,23 +19,29 @@
     real hosted HTTPS URL directly (never a bundled local/file:// copy) —
     see ADR-0012's Android TV section.
 
-    Restructured by ticket #189 (part of spec #187, see ADR-0023) into the
-    dedicated, full-screen Player screen: tv-player.js/tv.css replace
-    app.js/style.css's guide/player markup entirely, rather than reusing
-    app.js unmodified as this page did before. No Home screen exists yet
-    (that's ticket #190) — this page opens directly to the same
-    initial-channel selection app.js's guide/player already uses, a
-    temporary entry behavior ticket #190 supersedes once a Home screen
-    exists to select a Channel tile from instead.
+    Restructured by spec #187 (see ADR-0023) into a Home screen (below,
+    ticket #190) and a dedicated Player screen (ticket #189) — exactly one
+    of the two is ever visible at a time, toggled via each screen's own
+    `hidden` attribute. The two screens deliberately never import each
+    other's module; they coordinate purely through two custom events
+    ("neritv:open-player"/"neritv:close-player", see tv-home.js/
+    tv-player.js) — the same decoupling idiom app.js already uses for
+    cast-sender.js.
 
-    No Cast sender button/scripts, same as before this restructure — a
-    device that's already the destination device isn't shown a redundant
-    "Cast to this device" control pointed at itself (spec #98/#180). The
-    native Back button is bridged entirely on the native side (ticket
-    #183); updating that bridge to check this screen instead of the old
-    #guide-panel is ticket #191 (blocked on #190), not this one.
+    No Cast sender button/scripts — a device that's already the
+    destination device isn't shown a redundant "Cast to this device"
+    control pointed at itself (spec #98/#180). The native Back button is
+    bridged entirely on the native side (ticket #183); updating that bridge
+    to check this Player screen instead of the old #guide-panel is ticket
+    #191, not this one.
   -->
-  <main id="tv-player-screen">
+  <div id="tv-home-screen">
+    <button id="lang-toggle" type="button" class="tv-lang-toggle">ትግርኛ</button>
+    <div id="tv-home-grid"></div>
+    <div id="tv-home-message" class="schedule-message" role="status" hidden></div>
+  </div>
+
+  <div id="tv-player-screen" hidden>
     <div id="player-wrap">
       <div id="player"></div>
 
@@ -59,11 +65,13 @@
         <div id="badge-title"></div>
       </div>
 
-      <!-- Offline/lineup-error message (ticket #9), replacing the player
-           on this screen — see tv.css for the full-takeover layout. -->
+      <!-- Offline/lineup-error message (ticket #9) — this screen's own
+           defense-in-depth copy; in practice the Home screen above already
+           gates entry here on its own successful lineup load (ticket #190),
+           see tv.css for the shared full-takeover layout. -->
       <div id="schedule-message" class="schedule-message" role="status" hidden></div>
     </div>
-  </main>
+  </div>
 
   <script>
     // The IFrame API script below is a classic, non-deferred script: it
@@ -79,6 +87,7 @@
     };
   </script>
   <script src="https://www.youtube.com/iframe_api"></script>
+  <script type="module" src="tv-home.js"></script>
   <script type="module" src="tv-player.js"></script>
   <!-- Deliberately no cast_sender.js / cast-sender.js / cast-protocol.js
        here (spec #180) — see docs/browser-tests/androidtv-entry.test.js
