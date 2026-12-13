@@ -25,8 +25,17 @@ export const strings = {
   removeFromFavoritesAriaLabel: "Remove from Favorites",
 
   // Favorites section heading (docs/app.js buildFavoritesSection()), ticket
-  // #93, part of #89.
+  // #93, part of #89. Reused as the Android TV Home screen's Favorites tile
+  // group heading (docs/tv-home.js, ticket #190).
   favoritesSectionLabel: "Favorites",
+
+  // Android TV Home screen's remaining two tile-group headings
+  // (docs/tv-home.js, ticket #190, part of spec #187) — Favorites reuses
+  // favoritesSectionLabel above; the guide these groups are modeled on never
+  // rendered a Live events heading at all (visibleLiveEvents() rows are
+  // inserted directly, see docs/app.js renderGuide()), so these two are new.
+  liveEventsSectionLabel: "Live events",
+  channelsSectionLabel: "Channels",
 
   // Corner badge empty state (docs/app.js showEmptyState()).
   nothingInLineupLabel: "Nothing in the lineup yet",

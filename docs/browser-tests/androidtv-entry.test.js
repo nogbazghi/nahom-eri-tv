@@ -1,28 +1,27 @@
-// Guardrail for the Android TV Player screen (ticket #189, part of spec
-// #187, replacing the guide/player page this file used to describe — see
-// ADR-0023): docs/androidtv.html is the hosted entry page the Android TV
-// WebView wrapper loads, and — like docs/firetv.html / docs/webos.html /
-// Tizen's tizen-entry.html before it (spec #98) — must never grow a
-// Cast-to-TV sender UI, since the TV itself is already the destination
-// device, not a sender. Follows the real-browser-load pattern those pages
-// established (and ADR-0011's hidden-elements.test.js): asserts what
-// actually renders, not a static HTML/text scan.
+// Guardrail for the Android TV Home screen (ticket #190, part of spec #187,
+// replacing this file's own former Player-screen-only coverage — see
+// ADR-0023 and ticket #189's prior version of this file). docs/androidtv.html
+// is the hosted entry page the Android TV WebView wrapper loads, and — like
+// docs/firetv.html / docs/webos.html / Tizen's tizen-entry.html before it
+// (spec #98) — must never grow a Cast-to-TV sender UI, since the TV itself
+// is already the destination device, not a sender. Follows the
+// real-browser-load pattern those pages established (and ADR-0011's
+// hidden-elements.test.js): asserts what actually renders, not a static
+// HTML/text scan.
 //
 // Served over a local http:// origin (see startDocsServer below), not
 // file:// — the Android WebView wrapper loads the real hosted HTTPS page
 // (never a bundled local copy), the same constraint already confirmed for
 // Tizen/webOS: a file:// origin blocks both the YouTube iframe embed and
-// this same-origin fetch("data/videos.json") the player depends on (see
-// guide-panel-touch-scroll.test.js's comment on the same issue). Loading
-// over http:// here is itself part of what this file checks, not just a
-// test-runner convenience.
+// this same-origin fetch("data/videos.json") the Home screen's tiles depend
+// on (see guide-panel-touch-scroll.test.js's comment on the same issue).
 //
-// This file replaces its own former assertions, which described a
-// #guide-panel/#guide-toggle page structure that no longer exists once
-// ticket #189 restructured this page into a dedicated Player screen — a
-// Home-screen round trip (group order, 2D tile navigation, preview clips)
-// belongs to ticket #190's own test once that screen exists, per spec
-// #187's Testing Decisions.
+// Exercises ticket #190's own acceptance criteria in one file (the same
+// "single browser test" pattern its own predecessor already used, spanning
+// several `test()` blocks): group order, 2D grid navigation, a preview clip
+// appearing/disappearing on focus, tile selection opening the Player screen
+// tuned to the real channel, and Back (Escape) returning to Home — plus the
+// carried-over no-Cast-surface guardrail.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
@@ -34,11 +33,6 @@ import { readFile } from "node:fs/promises";
 const DOCS_DIR = path.resolve(fileURLToPath(import.meta.url), "../..");
 const ENTRY_PAGE = "androidtv.html";
 
-// Includes ".css" (unlike every other browser-tests file's identical-looking
-// map) — this file's full-bleed-viewport test reads real computed styles
-// (getComputedStyle), which Chromium only applies to a stylesheet served
-// with a correct text/css Content-Type; every other file here only ever
-// executes JS/checks the DOM, never computed CSS, so they've never needed it.
 const CONTENT_TYPES = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css" };
 
 function startDocsServer() {
@@ -62,11 +56,10 @@ const PLAYER_STATE = { ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, UNSTARTED:
 
 // A minimal fake YT.Player, firing onReady on the next tick (never
 // synchronously — see youtube-player-ready-race.test.js's comment on why
-// that distinction matters) so constructPlayer() resolves cleanly without
-// ever reaching the real, cross-origin YouTube iframe.
+// that distinction matters) so tv-player.js's constructPlayer() resolves
+// cleanly without ever reaching the real, cross-origin YouTube iframe.
 function fakeIframeApiSource() {
   return `
-    window.__loadVideoByIdCalls = 0;
     window.YT = {
       PlayerState: ${JSON.stringify(PLAYER_STATE)},
       Player: function (elementId, config) {
@@ -81,10 +74,7 @@ function fakeIframeApiSource() {
         this.playVideo = function () { this._state = window.YT.PlayerState.PLAYING; };
         this.stopVideo = function () { this._state = window.YT.PlayerState.ENDED; };
         this.seekTo = function () {};
-        this.loadVideoById = function () {
-          window.__loadVideoByIdCalls++;
-          this._state = window.YT.PlayerState.PLAYING;
-        };
+        this.loadVideoById = function () { this._state = window.YT.PlayerState.PLAYING; };
         this.mute = function () { this._muted = true; };
         this.unMute = function () { this._muted = false; };
         this.isMuted = function () { return this._muted; };
@@ -99,18 +89,6 @@ function fakeIframeApiSource() {
     if (typeof window.onYouTubeIframeAPIReady === "function") {
       window.onYouTubeIframeAPIReady();
     }
-  `;
-}
-
-// Never calls window.onYouTubeIframeAPIReady at all — models the stall
-// this screen's fallback exists for (ticket #172, part of spec #169),
-// same fixture shape as youtube-player-stall-fallback.test.js's own.
-function neverReadyIframeApiSource() {
-  return `
-    window.YT = {
-      PlayerState: ${JSON.stringify(PLAYER_STATE)},
-      Player: function () {},
-    };
   `;
 }
 
@@ -136,16 +114,35 @@ function trackPageErrors(page) {
   return errors;
 }
 
-async function gotoEntryPage(page, { iframeApiSource = fakeIframeApiSource() } = {}) {
-  await page.route("https://www.youtube.com/iframe_api", (route) =>
-    route.fulfill({ contentType: "application/javascript", body: iframeApiSource })
+// Every test's tile thumbnails/preview clips would otherwise hit the real
+// i.ytimg.com/youtube.com network — routed to trivial fulfillments instead,
+// the same no-real-YouTube-dependency philosophy as the iframe_api fake
+// above, just for the two other real-network URLs this screen's tiles use.
+async function routeTileMedia(page) {
+  await page.route("https://i.ytimg.com/**", (route) =>
+    route.fulfill({ contentType: "image/jpeg", body: Buffer.from([]) })
   );
+  await page.route("https://www.youtube.com/embed/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<!doctype html><title>fake preview</title>" })
+  );
+}
+
+async function gotoEntryPage(page) {
+  await page.route("https://www.youtube.com/iframe_api", (route) =>
+    route.fulfill({ contentType: "application/javascript", body: fakeIframeApiSource() })
+  );
+  await routeTileMedia(page);
   const response = await page.goto(`${baseUrl}/${ENTRY_PAGE}`, { waitUntil: "load" });
   // Guards every test below against a false pass off a missing/404 page —
   // an absent #cast-button proves nothing if the page itself never loaded.
   assert.ok(response && response.ok(), `expected ${ENTRY_PAGE} to actually be served (got ${response && response.status()})`);
-  const playerScreenPresent = await page.evaluate(() => document.getElementById("tv-player-screen") !== null);
-  assert.ok(playerScreenPresent, `expected ${ENTRY_PAGE} to render the real Player screen markup, not a blank/error page`);
+  await page.waitForFunction(() => document.querySelectorAll("#tv-home-grid .tv-tile").length > 0, null, {
+    timeout: 2000,
+  });
+}
+
+function focusedChannel(page) {
+  return page.evaluate(() => document.activeElement?.dataset?.channel ?? null);
 }
 
 test(`${ENTRY_PAGE} has no Cast sender script tags`, async () => {
@@ -181,26 +178,54 @@ test(`${ENTRY_PAGE} never shows #cast-button`, async () => {
   }
 });
 
-test(`${ENTRY_PAGE} plays full-screen immediately, tuned to a real channel/title via the corner badge`, async () => {
+test(`${ENTRY_PAGE} renders tile groups in order: Live events, then Favorites, then the full Channel list`, async () => {
   const page = await browser.newPage();
   try {
     const errors = trackPageErrors(page);
-    await gotoEntryPage(page);
 
-    await page.waitForFunction(() => document.querySelector("#player [data-fake-yt-player]") !== null, null, {
-      timeout: 2000,
+    // A real favorite, seeded the same way a viewer's own browsing would
+    // persist one — before navigation, so tv-home.js's own readFavorites()
+    // picks it up on load, same as favorites-ui.js's real contract.
+    await page.addInitScript(() => {
+      localStorage.setItem("eriTvFavorites", JSON.stringify(["Weddings"]));
     });
 
-    // Real data/videos.json, fetched same-origin over http:// (never
-    // file://) — a non-empty badge is the same real-data guarantee
-    // index.html's own functional tests rely on.
+    // Real docs/data/videos.json has no currently-visible Live event at
+    // any given moment this test happens to run — augmented (not replaced)
+    // with one synthetic, always-visible entry so this group's presence
+    // and position are deterministic, while schedules/videos stay real.
+    await page.route(`${baseUrl}/data/videos.json`, async (route) => {
+      const response = await route.fetch();
+      const data = await response.json();
+      data.liveEvents = [
+        {
+          id: "live-event-fixture",
+          displayName: "Fixture Live Event",
+          title: "Fixture Live Event",
+          scheduledStart: new Date().toISOString(),
+        },
+      ];
+      await route.fulfill({ response, json: data });
+    });
+
+    await gotoEntryPage(page);
     await page.waitForFunction(
-      () => document.getElementById("badge-name").textContent.trim() !== "",
+      () => document.querySelectorAll(".tv-group-heading").length === 3,
       null,
       { timeout: 2000 },
     );
-    const badgeTitle = await page.evaluate(() => document.getElementById("badge-title").textContent);
-    assert.notEqual(badgeTitle.trim(), "", "expected the corner badge to show the real tuned-in title");
+
+    const headings = await page.evaluate(() =>
+      Array.from(document.querySelectorAll(".tv-group-heading")).map((el) => el.textContent),
+    );
+    assert.deepEqual(headings, ["Live events", "Favorites", "Channels"]);
+
+    const favoritesGroupChannels = await page.evaluate(() => {
+      const headings = Array.from(document.querySelectorAll(".tv-group-heading"));
+      const favoritesSection = headings.find((h) => h.textContent === "Favorites").closest(".tv-group");
+      return Array.from(favoritesSection.querySelectorAll(".tv-tile")).map((t) => t.dataset.channel);
+    });
+    assert.deepEqual(favoritesGroupChannels, ["Weddings"]);
 
     assert.deepEqual(errors, [], "expected no console errors or page errors");
   } finally {
@@ -208,90 +233,112 @@ test(`${ENTRY_PAGE} plays full-screen immediately, tuned to a real channel/title
   }
 });
 
-test(`${ENTRY_PAGE} enables Go to Live once tuned, and 'l'/'m' keys work exactly like app.js's`, async () => {
+test(`${ENTRY_PAGE} moves focus through the 2D tile grid with the D-pad-equivalent arrow keys`, async () => {
   const page = await browser.newPage();
   try {
     await gotoEntryPage(page);
+
+    // No tile has roving focus until the grid is first touched — same
+    // "first press establishes a starting point" contract as createListNav.
+    await page.keyboard.press("ArrowRight");
+    const afterRight = await focusedChannel(page);
+    assert.notEqual(afterRight, null, "expected ArrowRight to focus a tile");
+
+    await page.keyboard.press("ArrowDown");
+    const afterDown = await focusedChannel(page);
+    assert.notEqual(afterDown, afterRight, "expected ArrowDown to move focus to a different tile");
+
+    await page.keyboard.press("ArrowUp");
+    const afterUp = await focusedChannel(page);
+    assert.equal(afterUp, afterRight, "expected ArrowUp to undo the preceding ArrowDown");
+
+    await page.keyboard.press("ArrowLeft");
+    const afterLeft = await focusedChannel(page);
+    assert.notEqual(afterLeft, afterUp, "expected ArrowLeft to move focus away from where ArrowRight landed");
+  } finally {
+    await page.close();
+  }
+});
+
+test(`${ENTRY_PAGE} shows a muted preview clip on focus, replacing the thumbnail, and removes it on blur`, async () => {
+  const page = await browser.newPage();
+  try {
+    await gotoEntryPage(page);
+
+    await page.keyboard.press("ArrowRight"); // focus the first tile
+    const channel = await focusedChannel(page);
+    assert.notEqual(channel, null, "test setup invalid: expected a tile to be focused");
+
+    const tileSelector = `.tv-tile[data-channel="${channel}"]`;
+    await page.waitForSelector(`${tileSelector} iframe.tv-tile-preview`, { timeout: 2000 });
+    const previewSrc = await page.$eval(`${tileSelector} iframe.tv-tile-preview`, (el) => el.src);
+    assert.ok(previewSrc.includes("mute=1"), "expected the preview clip to always be muted");
+    assert.ok(previewSrc.includes("autoplay=1"), "expected the preview clip to autoplay");
+
+    await page.keyboard.press("ArrowRight"); // move focus away
+    await page.waitForFunction(
+      (selector) => document.querySelector(`${selector} iframe.tv-tile-preview`) === null,
+      tileSelector,
+      { timeout: 2000 },
+    );
+  } finally {
+    await page.close();
+  }
+});
+
+test(`${ENTRY_PAGE} opens the Player screen tuned to the selected channel, and Escape returns to Home`, async () => {
+  const page = await browser.newPage();
+  try {
+    const errors = trackPageErrors(page);
+    await gotoEntryPage(page);
+
+    await page.keyboard.press("ArrowRight");
+    const channel = await focusedChannel(page);
+    assert.notEqual(channel, null, "test setup invalid: expected a tile to be focused");
+
+    await page.keyboard.press("Enter");
+
+    await page.waitForFunction(() => document.getElementById("tv-player-screen").hidden === false, null, {
+      timeout: 2000,
+    });
+    const homeHiddenAfterOpen = await page.evaluate(() => document.getElementById("tv-home-screen").hidden);
+    assert.equal(homeHiddenAfterOpen, true, "expected the Home screen to hide once the Player screen opens");
+
     await page.waitForFunction(
       () => document.getElementById("badge-name").textContent.trim() !== "",
       null,
       { timeout: 2000 },
     );
-
-    const goLiveDisabled = await page.evaluate(() => document.getElementById("go-live").disabled);
-    assert.equal(goLiveDisabled, false, "expected #go-live to be enabled once tuned to an available channel");
-
-    const unmuteBefore = await page.evaluate(() => document.getElementById("unmute").textContent);
-    await page.keyboard.press("m");
-    const unmuteAfter = await page.evaluate(() => document.getElementById("unmute").textContent);
-    assert.notEqual(unmuteAfter, unmuteBefore, "expected the 'm' shortcut to toggle the unmute button's label");
-
-    // "l" re-tunes the current channel to its live broadcast position
-    // (goLive()) — loadVideoById() firing again is the real, observable
-    // effect of that re-tune, the same contract app.js's own goLive() has.
-    const loadCallsBefore = await page.evaluate(() => window.__loadVideoByIdCalls);
-    await page.keyboard.press("l");
-    await page.waitForFunction(
-      (before) => window.__loadVideoByIdCalls > before,
-      loadCallsBefore,
-      { timeout: 2000 },
-    );
-  } finally {
-    await page.close();
-  }
-});
-
-test(`${ENTRY_PAGE} shows the player-stall fallback when the player never reaches onReady`, async () => {
-  const page = await browser.newPage();
-  try {
-    await gotoEntryPage(page, { iframeApiSource: neverReadyIframeApiSource() });
-
-    const fallback = page.getByTestId("player-stall-fallback");
-    assert.equal(await fallback.isVisible(), false, "fallback should not be visible immediately on load");
-    await fallback.waitFor({ state: "visible", timeout: 10000 });
-
-    const retryButton = page.getByTestId("player-stall-retry");
-    assert.equal(await retryButton.isVisible(), true, "expected a visible retry affordance once the fallback appears");
-  } finally {
-    await page.close();
-  }
-});
-
-test(`${ENTRY_PAGE} replaces the player with the offline/lineup-error message when the schedule fails to load`, async () => {
-  const page = await browser.newPage();
-  try {
-    await page.route("**/data/videos.json", (route) => route.fulfill({ status: 500, body: "nope" }));
-    await gotoEntryPage(page);
-
-    await page.waitForFunction(
-      () => document.getElementById("schedule-message").hidden === false,
-      null,
-      { timeout: 2000 },
-    );
-    const messageText = await page.evaluate(() => document.getElementById("schedule-message").textContent);
-    assert.notEqual(messageText.trim(), "", "expected the schedule-failure message to have real text");
-
     const badgeName = await page.evaluate(() => document.getElementById("badge-name").textContent);
-    assert.equal(badgeName.trim(), "", "expected no channel to be tuned while the schedule failed to load");
-  } finally {
-    await page.close();
-  }
-});
+    assert.equal(badgeName, channel, "expected the Player screen to tune to the exact channel the tile selected");
 
-test(`${ENTRY_PAGE} is a fixed, full-bleed viewport with no page-level scrolling`, async () => {
-  const page = await browser.newPage();
-  try {
-    await gotoEntryPage(page);
-    await page.waitForFunction(() => document.querySelector("#player [data-fake-yt-player]") !== null, null, {
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => document.getElementById("tv-home-screen").hidden === false, null, {
       timeout: 2000,
     });
+    const playerHiddenAfterEscape = await page.evaluate(() => document.getElementById("tv-player-screen").hidden);
+    assert.equal(playerHiddenAfterEscape, true, "expected Escape to hide the Player screen");
+
+    const refocusedChannel = await focusedChannel(page);
+    assert.equal(refocusedChannel, channel, "expected returning to Home to refocus the tile that was opened");
+
+    assert.deepEqual(errors, [], "expected no console errors or page errors");
+  } finally {
+    await page.close();
+  }
+});
+
+test(`${ENTRY_PAGE} is a fixed viewport at the page level, even though the Home screen's own tile grid may scroll`, async () => {
+  const page = await browser.newPage();
+  try {
+    await gotoEntryPage(page);
 
     const { scrollHeight, clientHeight, bodyOverflow } = await page.evaluate(() => ({
       scrollHeight: document.documentElement.scrollHeight,
       clientHeight: document.documentElement.clientHeight,
       bodyOverflow: getComputedStyle(document.body).overflow,
     }));
-    assert.equal(bodyOverflow, "hidden", "expected <body> to have overflow:hidden on the Player screen");
+    assert.equal(bodyOverflow, "hidden", "expected <body> to have overflow:hidden regardless of which screen is showing");
     assert.ok(
       scrollHeight <= clientHeight,
       `expected no page-level scroll room (scrollHeight ${scrollHeight} > clientHeight ${clientHeight})`,

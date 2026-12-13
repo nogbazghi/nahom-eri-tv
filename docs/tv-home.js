@@ -1,0 +1,363 @@
+// The Android TV Home screen (ticket #190, part of spec #187): the app's
+// real entry point — a 2D grid of Channel tiles, grouped Live events →
+// Favorites → full Channel list (the same group order and ordering
+// convention app.js's renderGuide() already uses), browsed with the D-pad
+// and handed off to the Player screen (ticket #189, docs/tv-player.js) on
+// selection. A new module, not a refactor of app.js (spec #187's "new
+// modules, not a refactor" decision): it imports the same shared pure
+// modules app.js already depends on (lineup-data.js, schedule.js,
+// channel-availability.js, live-events.js, favorites.js/favorites-ui.js,
+// i18n-ui.js) directly, so this screen can never drift out of sync with how
+// the guide computes the same things, without touching app.js itself.
+//
+// This screen and tv-player.js deliberately never import each other — see
+// tv-player.js's own module comment for the "neritv:open-player"/
+// "neritv:close-player" event contract, the same decoupling idiom app.js
+// already uses for cast-sender.js.
+//
+// Live events are shown as their own tile group (visibleLiveEvents(), the
+// same visibility window the guide's rows already used) but aren't
+// selectable into the Player screen yet — tv-player.js only knows how to
+// tune a Channel (ticket #189's own scope), and wiring a Live event's
+// single-video playback through the Player screen is deliberately left for
+// a later ticket rather than extending that screen's scope here. Their
+// tiles still render, still take D-pad/keyboard focus, and still show a
+// preview clip — only activation (Enter/click) is a no-op, which falls out
+// naturally below from a Live event tile simply having no data-channel for
+// onActivate to act on.
+import { fetchLineupData } from "./lineup-data.js";
+import { selectLineupMessage } from "./offline-message.js";
+import { t, onLanguageChange } from "./i18n-ui.js";
+import { channelNowState as channelNowStatePure } from "./schedule.js";
+import { isChannelAvailable } from "./channel-availability.js";
+import { createGridNav } from "./nav.js";
+import { visibleLiveEvents } from "./live-events.js";
+import { getFavorites, pruneFavorites } from "./favorites-ui.js";
+import { visibleFavorites } from "./favorites.js";
+
+// Debounced so flicking across several tiles quickly doesn't fire a burst
+// of real YouTube embed requests for tiles the viewer never settles on —
+// carried over from the /prototype this is modeled on (ADR-0023).
+const PREVIEW_DEBOUNCE_MS = 200;
+
+let allVideos = [];
+let schedules = {};
+let channelNames = [];
+let liveEvents = [];
+let lineupStatus = "success";
+let scheduleMessage = null;
+
+// The Channel tile most recently focused or activated — used to restore
+// grid focus after a re-render (e.g. a language toggle tears down and
+// rebuilds every tile) and after returning from the Player screen, the same
+// "remember where we were, by name" approach app.js's onFavoriteToggled()
+// uses for the guide. null matches no tile, which setFocus()'s own fallback
+// resolves to the grid's first tile.
+let lastFocusedChannel = null;
+
+const homeScreenEl = document.getElementById("tv-home-screen");
+const gridEl = document.getElementById("tv-home-grid");
+const homeMessageEl = document.getElementById("tv-home-message");
+
+function channelNowState(channelName) {
+  return channelNowStatePure(allVideos, schedules, channelName);
+}
+
+function thumbnailUrl(videoId) {
+  return `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+}
+
+// Same never-throws contract as app.js's loadLineup(): a failure is
+// recorded in lineupStatus, never left as an unhandled rejection.
+async function loadLineup() {
+  try {
+    const data = await fetchLineupData();
+    allVideos = data.videos;
+    schedules = data.schedules;
+    channelNames = Object.keys(schedules);
+    liveEvents = data.liveEvents;
+    pruneFavorites(channelNames);
+    lineupStatus = "success";
+  } catch (err) {
+    lineupStatus = "error";
+  }
+}
+
+function renderHomeMessage() {
+  homeMessageEl.textContent = scheduleMessage ? t(scheduleMessage) : "";
+  homeMessageEl.hidden = !scheduleMessage;
+}
+
+// Decides, via the same pure selectLineupMessage() app.js uses, whether the
+// offline/schedule-failure message should replace the tile grid (spec
+// #187's user story #16 — this screen, not the Player screen, owns that
+// message now that it's the real entry point).
+function applyLineupState() {
+  scheduleMessage = selectLineupMessage({ online: navigator.onLine, status: lineupStatus });
+  renderHomeMessage();
+
+  if (scheduleMessage) return; // nothing to browse until this clears
+
+  renderHome();
+}
+
+// Wires a tile's preview-clip behavior: landing on it (D-pad/keyboard focus
+// or mouse hover) replaces its thumbnail with a short, always-muted preview
+// of `getVideoId()`'s current value — recomputed fresh at the moment the
+// clip actually starts, not merely whatever was true when the tile was
+// built, so it matches "what's actually airing right now" even if the tile
+// has sat focused/hovered for a while before the debounce fires. Moving off
+// reverts to the thumbnail. Always muted regardless of the Player screen's
+// own mute state (ADR-0018) — there's no audio expectation on this screen,
+// so this isn't an autoplay-policy concern, just a fixed mute=1.
+function wirePreview(tile, mediaEl, getVideoId) {
+  let timer = null;
+  let iframe = null;
+
+  function stopPreview() {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    if (iframe) {
+      iframe.remove();
+      iframe = null;
+    }
+  }
+
+  function startPreview() {
+    if (iframe) return;
+    const videoId = getVideoId();
+    if (!videoId) return;
+    iframe = document.createElement("iframe");
+    iframe.className = "tv-tile-preview";
+    iframe.src = `https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&loop=1&playlist=${videoId}&controls=0&modestbranding=1&rel=0`;
+    iframe.setAttribute("allow", "autoplay");
+    iframe.tabIndex = -1;
+    mediaEl.appendChild(iframe);
+  }
+
+  function schedulePreview() {
+    stopPreview();
+    timer = setTimeout(startPreview, PREVIEW_DEBOUNCE_MS);
+  }
+
+  tile.addEventListener("mouseenter", schedulePreview);
+  tile.addEventListener("mouseleave", stopPreview);
+  tile.addEventListener("focus", schedulePreview);
+  tile.addEventListener("blur", stopPreview);
+}
+
+// Every tile's shared keydown handling: Enter/Space normally also fires a
+// native `click` on a <button> — preventDefault() here stops that so
+// gridNav.activate() (below) is the one and only path, the same
+// preventDefault-then-activate() pattern app.js's own guide rows use.
+function wireActivation(tile) {
+  tile.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      gridNav.activate();
+    }
+  });
+}
+
+function buildTileShell() {
+  const tile = document.createElement("button");
+  tile.type = "button";
+  tile.className = "tv-tile";
+  tile.tabIndex = -1; // focus is managed entirely by gridNav, not Tab order
+
+  const media = document.createElement("div");
+  media.className = "tv-tile-media";
+  const thumb = document.createElement("img");
+  thumb.alt = "";
+  thumb.loading = "lazy";
+  media.appendChild(thumb);
+  tile.appendChild(media);
+
+  const meta = document.createElement("div");
+  meta.className = "tv-tile-meta";
+  const nameEl = document.createElement("span");
+  nameEl.className = "tv-tile-name";
+  meta.appendChild(nameEl);
+  tile.appendChild(meta);
+
+  return { tile, thumb, nameEl, media };
+}
+
+// One Channel's tile — the shared shape between its Favorites-section copy
+// and its full-list copy (mirroring app.js's buildChannelRow() reuse for
+// the same two sections). Disabled (no preview, no selection) when nothing
+// is scheduled right now — isChannelAvailable() is the same single source
+// of truth the guide's rows and Go to Live already share, so a tile can
+// never disagree with the Player screen about whether a Channel has
+// anything to show.
+function buildChannelTile(name) {
+  const { videos, index } = channelNowState(name);
+  const available = isChannelAvailable(videos);
+
+  const { tile, thumb, nameEl, media } = buildTileShell();
+  tile.dataset.channel = name;
+  nameEl.textContent = name;
+
+  if (!available) {
+    tile.setAttribute("aria-disabled", "true");
+    return tile;
+  }
+
+  thumb.src = thumbnailUrl(videos[index].id);
+  wirePreview(tile, media, () => {
+    const now = channelNowState(name);
+    return now.index === -1 ? null : now.videos[now.index].id;
+  });
+  wireActivation(tile);
+  tile.addEventListener("click", () => openPlayerScreen(name));
+
+  return tile;
+}
+
+// One Live event's tile — see the module comment above for why selecting
+// one is currently a no-op (no data-channel for gridNav's onActivate to
+// act on, and no click handler below).
+function buildLiveEventTile(event) {
+  const { tile, thumb, nameEl, media } = buildTileShell();
+  nameEl.textContent = `🔴 ${event.displayName}`;
+  thumb.src = thumbnailUrl(event.id);
+  wirePreview(tile, media, () => event.id);
+  return tile;
+}
+
+function buildGroup(heading, tiles) {
+  const section = document.createElement("section");
+  section.className = "tv-group";
+
+  const headingEl = document.createElement("h2");
+  headingEl.className = "tv-group-heading";
+  headingEl.textContent = heading;
+  section.appendChild(headingEl);
+
+  const grid = document.createElement("div");
+  grid.className = "tv-grid";
+  tiles.forEach((tile) => grid.appendChild(tile));
+  section.appendChild(grid);
+
+  return section;
+}
+
+// Live events → Favorites → full Channel list, matching renderGuide()'s
+// exact section order (and, within the full list, channelNames' existing
+// Object.keys(schedules) order) — ticket #190's own requirement that
+// channels not appear to randomly reshuffle between platforms.
+function renderHome() {
+  gridEl.innerHTML = "";
+  gridNav.reset();
+
+  const nowMs = Date.now();
+  const events = visibleLiveEvents(liveEvents, nowMs);
+  if (events.length > 0) {
+    gridEl.appendChild(buildGroup(t("liveEventsSectionLabel"), events.map(buildLiveEventTile)));
+  }
+
+  const favoriteNames = visibleFavorites(getFavorites(), channelNames);
+  if (favoriteNames.length > 0) {
+    gridEl.appendChild(buildGroup(t("favoritesSectionLabel"), favoriteNames.map(buildChannelTile)));
+  }
+
+  gridEl.appendChild(buildGroup(t("channelsSectionLabel"), channelNames.map(buildChannelTile)));
+
+  gridNav.focusWhere((tile) => tile.dataset.channel === lastFocusedChannel);
+}
+
+// Column count read from actual rendered layout, not hardcoded — the grid
+// is responsive (ticket #190's own requirement). Any tile's own group works
+// as the sample: every .tv-grid shares the same grid-template-columns
+// (see tv.css), so the column count is the same constant everywhere.
+function getColumnCount() {
+  const tiles = Array.from(gridEl.querySelectorAll(".tv-tile"));
+  if (tiles.length === 0) return 1;
+  const grid = tiles[0].closest(".tv-grid");
+  const tileWidth = tiles[0].getBoundingClientRect().width;
+  if (!grid || tileWidth === 0) return 1;
+  return Math.max(1, Math.round(grid.getBoundingClientRect().width / tileWidth));
+}
+
+const gridNav = createGridNav({
+  // Flattened across every group's own .tv-grid, the same way nav.js's
+  // existing getItems() comment notes createListNav already walks every
+  // .guide-row under #guide-rows regardless of section nesting — excludes
+  // aria-disabled tiles, same convention as the guide's own unavailable
+  // rows.
+  getItems: () =>
+    Array.from(gridEl.querySelectorAll(".tv-tile")).filter(
+      (tile) => tile.getAttribute("aria-disabled") !== "true",
+    ),
+  getColumnCount,
+  onActivate: (tile) => {
+    if (tile.dataset.channel) openPlayerScreen(tile.dataset.channel);
+  },
+});
+
+// Hides this screen and hands off to the Player screen (ticket #189) via
+// the "neritv:open-player" event — see tv-player.js's own module comment
+// for the full event contract. lastFocusedChannel is remembered here (not
+// only on focus-change) so returning from the Player screen re-focuses the
+// exact tile that opened it, even if the viewer never moved focus with the
+// keyboard at all (e.g. selected it with a single click).
+function openPlayerScreen(name) {
+  lastFocusedChannel = name;
+  homeScreenEl.hidden = true;
+  document.dispatchEvent(new CustomEvent("neritv:open-player", { detail: { channel: name } }));
+}
+
+document.addEventListener("neritv:close-player", () => {
+  homeScreenEl.hidden = false;
+  gridNav.focusWhere((tile) => tile.dataset.channel === lastFocusedChannel);
+});
+
+// Remembers whichever tile keyboard/D-pad focus actually lands on (not only
+// the one just activated) — covers simply browsing around without ever
+// opening the Player screen, so a later re-render (e.g. a language toggle)
+// restores the right spot.
+gridEl.addEventListener("focusin", (event) => {
+  const tile = event.target.closest(".tv-tile");
+  if (tile && tile.dataset.channel) lastFocusedChannel = tile.dataset.channel;
+});
+
+const ARROW_HANDLERS = {
+  ArrowUp: () => gridNav.moveVertical(-1),
+  ArrowDown: () => gridNav.moveVertical(1),
+  ArrowLeft: () => gridNav.moveHorizontal(-1),
+  ArrowRight: () => gridNav.moveHorizontal(1),
+};
+
+// This screen's own D-pad/keyboard input — the grid has no open/closed
+// state the way the guide panel did, it's simply always live whenever this
+// screen is showing.
+document.addEventListener("keydown", (event) => {
+  if (homeScreenEl.hidden) return; // the Player screen owns input while it's showing
+
+  const handler = ARROW_HANDLERS[event.key];
+  if (handler) {
+    event.preventDefault(); // don't also scroll the page
+    handler();
+  }
+});
+
+// Re-renders this screen's own chrome text (group headings, the
+// offline/error message) in the newly-active language — i18n-ui.js already
+// handles #lang-toggle's own label and click wiring automatically, since
+// it's present in this screen's static markup.
+function refreshChromeLanguage() {
+  renderHomeMessage();
+  if (lineupStatus === "success" && !scheduleMessage) renderHome();
+}
+
+onLanguageChange(refreshChromeLanguage);
+
+// Auto-recovery: when connectivity returns, reload the schedule with no
+// manual refresh required — same as app.js.
+window.addEventListener("online", () => {
+  loadLineup().then(applyLineupState);
+});
+
+loadLineup().then(applyLineupState);
