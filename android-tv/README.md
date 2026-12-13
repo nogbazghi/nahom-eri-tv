@@ -161,10 +161,12 @@ the full, honest record. Summary:
   own Home/Apps browsing UI, which appears to only surface Play-Store/
   promoted apps there, not sideloaded ones. Worth a closer look, but this is
   a launcher-UI question, not a manifest defect.
-- D-pad navigation: confirmed it moves focus and scrolls, but with an
-  unexplained anomaly (see `device-observations.md`) — worth retesting with
-  the TV's actual physical remote rather than adb-injected key events before
-  drawing a firm conclusion.
+- D-pad navigation: confirmed it moves focus and scrolls. The anomaly
+  originally flagged here (two presses moving focus further than expected)
+  is **fixed, no longer reproducible** — retested with the TV's actual
+  physical remote (not adb-injected key events) under #191's fixed,
+  non-scrolling Home-screen viewport; see `device-observations.md`'s #191
+  section for the full record.
 - Favorites, Live events, language toggle, and Go to Live's actual
   jump-behavior: **not yet retested** on this device — no reason to expect a
   platform-specific regression (all reuse unmodified `app.js`), but not
