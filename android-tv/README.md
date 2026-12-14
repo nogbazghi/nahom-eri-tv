@@ -45,27 +45,29 @@ requirement — see the file's own comments for why each setting is there)
 and loads the hosted entry page. It extends AndroidX's `ComponentActivity`
 rather than plain `android.app.Activity` specifically so that
 `OnBackPressedDispatcher` is available to bridge the TV remote's Back
-button into the guide panel — see `app/build.gradle.kts`'s comment and
+button into the page — see `app/build.gradle.kts`'s comment and
 [ADR-0012](../docs/adr/0012-tv-platform-support-scoped-to-tizen-webos-firetv.md)'s
 "Android TV" section for the full reasoning.
 
-**Ticket #183** implements that bridge: an `OnBackPressedCallback` registered
-on `MainActivity` runs, on every Back press, a single `WebView.evaluateJavascript`
-call that checks whether `docs/app.js`'s guide panel (`#guide-panel`) is open
-and, only if so, dispatches the same synthetic Escape `keydown` that
+**Ticket #183** implements that bridge, **updated by ticket #191** for
+spec #187's Home/Player screen split
+([ADR-0023](../docs/adr/0023-android-tv-ui-restructured-to-a-browse-then-play-screen-model.md)):
+an `OnBackPressedCallback` registered on `MainActivity` runs, on every Back
+press, a single `WebView.evaluateJavascript` call that checks whether
+`docs/androidtv.html`'s Player screen (`#tv-player-screen`) is open and,
+only if so, dispatches the same synthetic Escape `keydown` that
 `docs/webos-keys-ui.js` already dispatches on webOS's Magic Remote Back
 button (`new KeyboardEvent("keydown", { key: "Escape", bubbles: true })`,
-confirmed against that file and `docs/app.js`'s listener on the
-`100-webos-tv-platform-app` branch — not present on this integration
-branch). When the panel was already closed (or never opened), the callback
-re-drives the dispatcher's default behavior instead, which exits the app.
-See `MainActivity.kt`'s kdoc on `guideAwareBackCallback` for the full
-reasoning, including the one assumption (an async JS round-trip standing in
-for a synchronous "was it open" check) that couldn't be verified without a
-device. `docs/special-keys.js` is untouched by this ticket — it doesn't
-exist at all on this integration branch (same situation #181 found), and
-Android's Back press never reaches JS as a raw keyCode for it to translate
-in the first place.
+confirmed against that file and `docs/tv-player.js`'s listener). When the
+Player screen was already closed (i.e. already on the Home screen), the
+callback re-drives the dispatcher's default behavior instead, which exits
+the app. See `MainActivity.kt`'s kdoc on `playerAwareBackCallback` for the
+full reasoning, including the one assumption (an async JS round-trip
+standing in for a synchronous "was it open" check) that couldn't be
+verified without a device. `docs/special-keys.js` is untouched by either
+ticket — it doesn't exist at all on this integration branch (same
+situation #181 found), and Android's Back press never reaches JS as a raw
+keyCode for it to translate in the first place.
 
 D-pad navigation needs no native code at all: a standard Android `WebView`
 already translates D-pad input into the same arrow-key DOM `keydown` events
@@ -145,11 +147,13 @@ the full, honest record. Summary:
 - App build, install, and launch: **confirmed working** — `./gradlew
   assembleDebug` succeeded on the first real attempt, and the APK installed
   and launched via `adb` on real hardware.
-- The Back-button bridge (#183): **confirmed working exactly as designed** —
-  a first Back press closes the guide panel (revealing the player, app stays
-  running); a second press exits the app. The one previously-flagged
-  unverified assumption (the async `evaluateJavascript` round-trip in
-  `guideAwareBackCallback`) is resolved: it works correctly in practice.
+- The Back-button bridge (#183, updated by #191 for the Home/Player split):
+  **confirmed working exactly as designed** — a first Back press while the
+  Player screen is open returns to the Home screen (app stays running); a
+  second press from the Home screen exits the app. The one
+  previously-flagged unverified assumption (the async `evaluateJavascript`
+  round-trip in `playerAwareBackCallback`) is resolved: it works correctly
+  in practice.
 - The YouTube player: **confirmed loading and playing** a real video.
 - The `LEANBACK_LAUNCHER` manifest declaration: **confirmed correct** at the
   OS/package-manager level (`adb shell cmd package query-activities` resolves
@@ -157,10 +161,12 @@ the full, honest record. Summary:
   own Home/Apps browsing UI, which appears to only surface Play-Store/
   promoted apps there, not sideloaded ones. Worth a closer look, but this is
   a launcher-UI question, not a manifest defect.
-- D-pad navigation: confirmed it moves focus and scrolls, but with an
-  unexplained anomaly (see `device-observations.md`) — worth retesting with
-  the TV's actual physical remote rather than adb-injected key events before
-  drawing a firm conclusion.
+- D-pad navigation: confirmed it moves focus and scrolls. The anomaly
+  originally flagged here (two presses moving focus further than expected)
+  is **fixed, no longer reproducible** — retested with the TV's actual
+  physical remote (not adb-injected key events) under #191's fixed,
+  non-scrolling Home-screen viewport; see `device-observations.md`'s #191
+  section for the full record.
 - Favorites, Live events, language toggle, and Go to Live's actual
   jump-behavior: **not yet retested** on this device — no reason to expect a
   platform-specific regression (all reuse unmodified `app.js`), but not

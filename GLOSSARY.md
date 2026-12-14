@@ -37,7 +37,7 @@ Umbrella term for anything drawn on top of the embedded video frame itself — t
 _Avoid_: Player chrome (implies native player controls, not this app's own additions), HUD
 
 **Language toggle**:
-A two-state header control, next to About, that switches the app's chrome text between English and Tigrinya; the choice persists across visits and defaults to English.
+A two-state control that switches the app's chrome text between English and Tigrinya; the choice persists across visits and defaults to English. Rendered as a two-position switch — both language names shown at once, with the current one indicated — rather than a single button; exact placement and markup vary by platform (phone/web's nav bar, Android TV's own header region).
 _Avoid_: Language switcher, translation button
 
 **Chrome text**:

@@ -36,7 +36,11 @@
     #191, not this one.
   -->
   <div id="tv-home-screen">
-    <button id="lang-toggle" type="button" class="tv-lang-toggle">ትግርኛ</button>
+    <button id="lang-toggle" type="button" class="lang-switch tv-lang-toggle" role="switch" aria-checked="false">
+      <span class="lang-switch-thumb" aria-hidden="true"></span>
+      <span class="lang-switch-label" data-lang="en">English</span>
+      <span class="lang-switch-label" data-lang="ti">ትግርኛ</span>
+    </button>
     <div id="tv-home-grid"></div>
     <div id="tv-home-message" class="schedule-message" role="status" hidden></div>
   </div>

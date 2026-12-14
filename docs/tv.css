@@ -151,23 +151,23 @@ body {
 }
 
 /* Corner control for ticket #190's language toggle (user story #12 of spec
-   #187) — i18n-ui.js wires #lang-toggle's click handler and label the same
-   way it already does on every other platform; only this TV-scale position
-   is new. */
+   #187), redone as a two-state switch by ticket #196 (ADR-0024) — i18n-ui.js
+   wires #lang-toggle's click handler and aria-checked state the same way it
+   already does on every other platform. .lang-switch (style.css) supplies
+   the actual switch chrome (track/thumb/labels); this only repositions and
+   enlarges it for a 10-foot viewing distance. Also this screen's own
+   one-item nav region (tv-home.js's langNav, per ADR-0024) — reachable from
+   the tile grid's top row via ArrowUp. */
 .tv-lang-toggle {
   position: fixed;
   top: 2rem;
   right: 3rem;
   z-index: 3;
-  font-family: var(--font-mono);
-  font-size: 0.95rem;
-  letter-spacing: 0.05em;
-  color: var(--accent-ink);
-  background: var(--accent);
-  border: 1px solid var(--accent);
-  padding: 0.6rem 1.3rem;
-  border-radius: 999px;
-  cursor: pointer;
+}
+
+.tv-lang-toggle .lang-switch-label {
+  padding: 0.5rem 1.2rem;
+  font-size: 0.9rem;
 }
 
 .tv-lang-toggle:focus-visible {
