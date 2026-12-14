@@ -235,7 +235,7 @@ header h1 {
 }
 
 .site-nav a,
-.site-nav button {
+.site-nav button:not(.lang-switch) {
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: 0.75rem;
@@ -250,9 +250,69 @@ header h1 {
 
 .site-nav a:hover,
 .site-nav a:focus-visible,
-.site-nav button:hover,
-.site-nav button:focus-visible {
+.site-nav button:not(.lang-switch):hover,
+.site-nav button:not(.lang-switch):focus-visible {
   color: var(--accent);
+}
+
+/* Two-position language switch (ticket #196, part of #195 — replaces the
+   former single-label button). Both language names (.lang-switch-label)
+   are always visible; .lang-switch-thumb slides to whichever side matches
+   aria-checked, the switch's only state, set by i18n-ui.js. Shared chrome
+   between phone/web (here) and Android TV — tv.css's .tv-lang-toggle only
+   adds that platform's fixed corner position and larger 10-foot sizing on
+   top of this. */
+.lang-switch {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  background: var(--surface-2);
+  border: 1px solid var(--muted-dim);
+  border-radius: 999px;
+  padding: 0.2rem;
+  cursor: pointer;
+}
+
+.lang-switch-label {
+  position: relative;
+  z-index: 1;
+  padding: 0.3rem 0.8rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--muted);
+  transition: color 0.15s ease;
+}
+
+.lang-switch-thumb {
+  position: absolute;
+  top: 0.2rem;
+  bottom: 0.2rem;
+  left: 0.2rem;
+  width: calc(50% - 0.2rem);
+  background: var(--accent);
+  border-radius: 999px;
+  transition: transform 0.15s ease;
+}
+
+/* aria-checked="false" => English active (the first/left label); "true" =>
+   Tigrinya active (the second/right label) — set by i18n-ui.js, never by
+   this stylesheet. */
+.lang-switch[aria-checked="true"] .lang-switch-thumb {
+  transform: translateX(100%);
+}
+
+.lang-switch[aria-checked="false"] .lang-switch-label[data-lang="en"],
+.lang-switch[aria-checked="true"] .lang-switch-label[data-lang="ti"] {
+  color: var(--accent-ink);
+}
+
+.lang-switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 main {

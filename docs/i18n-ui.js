@@ -1,24 +1,24 @@
 // Wires the pure language-toggle decision logic (i18n.js) up to the DOM:
 // reads/writes the persisted language choice, applies it to static markup,
-// updates <html lang>, renders the header toggle button's own label, and
-// lets app.js (which owns dynamic chrome text like the guide-toggle/unmute
-// button/guide cells) re-render whenever the language changes. Kept
-// separate from app.js and from i18n.js itself — all the side-effecting
-// (localStorage/DOM) code lives here, so the decision logic stays pure and
-// unit-testable. Untested glue, same role as ios-install-hint-ui.js/nav.js
-// — verified by running the app (ticket #31's testing decisions).
+// updates <html lang>, reflects the active language on the header language
+// switch's aria-checked state, and lets app.js (which owns dynamic chrome
+// text like the guide-toggle/unmute button/guide cells) re-render whenever
+// the language changes. Kept separate from app.js and from i18n.js itself —
+// all the side-effecting (localStorage/DOM) code lives here, so the
+// decision logic stays pure and unit-testable. Untested glue, same role as
+// ios-install-hint-ui.js/nav.js — verified by running the app (ticket #31's
+// testing decisions).
+//
+// Ticket #196 (part of #195) redid the control itself as a two-position
+// switch — both "English"/"ትግርኛ" labels are now static markup (index.html/
+// about.html/androidtv.html), not rendered by this module — all this module
+// still owns of the control is its role="switch" state (aria-checked) and
+// its click-to-flip wiring.
 import { translate, otherLanguage, resolveInitialLanguage } from "./i18n.js";
 import { strings as englishStrings } from "./i18n/strings.en.js";
 import { strings as tigrinyaStrings } from "./i18n/strings.ti.js";
 
 const STORAGE_KEY = "eriTvLanguage";
-
-// The toggle button's own label is always the *name* of the language it
-// switches to, written in that language — not looked up via translate()
-// against the currently active strings dict (user story #5: "ትግርኛ" shows
-// while in English, "English" shows while in Tigrinya, regardless of which
-// chrome strings are active).
-const LANGUAGE_DISPLAY_NAMES = { en: "English", ti: "ትግርኛ" };
 
 const STRINGS_BY_LANGUAGE = { en: englishStrings, ti: tigrinyaStrings };
 
@@ -83,15 +83,19 @@ function applyStaticTranslations() {
   });
 }
 
-function updateToggleButtonLabel(button) {
+// role="switch"'s one piece of state — aria-checked="false" means English
+// (the switch's first/left-hand label) is active, "true" means Tigrinya
+// (its second/right-hand label); style.css's .lang-switch-thumb/.lang-switch
+// -label rules key off this same attribute to move the visual indicator.
+function updateSwitchState(button) {
   if (!button) return;
-  button.textContent = LANGUAGE_DISPLAY_NAMES[otherLanguage(currentLanguage)];
+  button.setAttribute("aria-checked", String(currentLanguage === "ti"));
 }
 
 function applyLanguage(toggleButton) {
   document.documentElement.lang = currentLanguage;
   applyStaticTranslations();
-  updateToggleButtonLabel(toggleButton);
+  updateSwitchState(toggleButton);
   languageChangeListeners.forEach((callback) => callback(currentLanguage));
 }
 

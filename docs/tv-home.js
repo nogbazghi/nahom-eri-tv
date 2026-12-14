@@ -30,7 +30,7 @@ import { selectLineupMessage } from "./offline-message.js";
 import { t, onLanguageChange } from "./i18n-ui.js";
 import { channelNowState as channelNowStatePure } from "./schedule.js";
 import { isChannelAvailable } from "./channel-availability.js";
-import { createGridNav } from "./nav.js";
+import { createGridNav, createListNav } from "./nav.js";
 import { visibleLiveEvents } from "./live-events.js";
 import { getFavorites, pruneFavorites } from "./favorites-ui.js";
 import { visibleFavorites } from "./favorites.js";
@@ -58,6 +58,7 @@ let lastFocusedChannel = null;
 const homeScreenEl = document.getElementById("tv-home-screen");
 const gridEl = document.getElementById("tv-home-grid");
 const homeMessageEl = document.getElementById("tv-home-message");
+const langSwitchEl = document.getElementById("lang-toggle");
 
 function channelNowState(channelName) {
   return channelNowStatePure(allVideos, schedules, channelName);
@@ -302,21 +303,38 @@ function getColumnCount() {
   return Math.max(1, Math.round((gridWidth + gap) / (tileWidth + gap)));
 }
 
+// Flattened across every group's own .tv-grid, the same way nav.js's
+// existing getItems() comment notes createListNav already walks every
+// .guide-row under #guide-rows regardless of section nesting — excludes
+// aria-disabled tiles, same convention as the guide's own unavailable rows.
+// Shared with the ArrowUp boundary check below (ADR-0024), not just gridNav
+// itself, so both agree on exactly the same flattened list/order.
+function getGridItems() {
+  return Array.from(gridEl.querySelectorAll(".tv-tile")).filter(
+    (tile) => tile.getAttribute("aria-disabled") !== "true",
+  );
+}
+
 const gridNav = createGridNav({
-  // Flattened across every group's own .tv-grid, the same way nav.js's
-  // existing getItems() comment notes createListNav already walks every
-  // .guide-row under #guide-rows regardless of section nesting — excludes
-  // aria-disabled tiles, same convention as the guide's own unavailable
-  // rows.
-  getItems: () =>
-    Array.from(gridEl.querySelectorAll(".tv-tile")).filter(
-      (tile) => tile.getAttribute("aria-disabled") !== "true",
-    ),
+  getItems: getGridItems,
   getColumnCount,
   onActivate: (tile) => {
     if (tile.dataset.channel) openPlayerScreen(tile.dataset.channel);
   },
 });
+
+// ADR-0024's second navigable region: the language switch, as its own
+// one-item createListNav instance rather than folding it into gridNav's
+// flat list (which would misalign moveVertical's column math). Activation
+// (Enter/Space/D-pad Center) needs no onActivate wiring here — it's a real
+// <button>, so the keydown's default action already fires the native click
+// i18n-ui.js's own listener handles, the same as Tab-focusing it on
+// phone/web.
+const langNav = createListNav({ getItems: () => [langSwitchEl] });
+
+function isLangSwitchFocused() {
+  return document.activeElement === langSwitchEl;
+}
 
 // Hides this screen and hands off to the Player screen (ticket #189) via
 // the "neritv:open-player" event — see tv-player.js's own module comment
@@ -344,11 +362,37 @@ gridEl.addEventListener("focusin", (event) => {
   if (tile && tile.dataset.channel) lastFocusedChannel = tile.dataset.channel;
 });
 
+// ADR-0024's boundary check between the tile grid and the language switch's
+// own one-item region (both nav instances above) — nav.js itself knows
+// nothing about this; it's entirely this screen's own policy. Up from the
+// grid's top row and Down from the switch cross between the two regions;
+// Left/Right while on the switch are no-ops (there's nothing beside it to
+// move to, and it's a single item so gridNav/langNav don't need to agree on
+// anything there).
 const ARROW_HANDLERS = {
-  ArrowUp: () => gridNav.moveVertical(-1),
-  ArrowDown: () => gridNav.moveVertical(1),
-  ArrowLeft: () => gridNav.moveHorizontal(-1),
-  ArrowRight: () => gridNav.moveHorizontal(1),
+  ArrowUp: () => {
+    if (isLangSwitchFocused()) return;
+    const items = getGridItems();
+    const focusedIndex = items.indexOf(document.activeElement);
+    if (focusedIndex !== -1 && focusedIndex < getColumnCount()) {
+      langNav.focusWhere(() => true);
+    } else {
+      gridNav.moveVertical(-1);
+    }
+  },
+  ArrowDown: () => {
+    if (isLangSwitchFocused()) {
+      gridNav.focusWhere((tile) => tile.dataset.channel === lastFocusedChannel);
+    } else {
+      gridNav.moveVertical(1);
+    }
+  },
+  ArrowLeft: () => {
+    if (!isLangSwitchFocused()) gridNav.moveHorizontal(-1);
+  },
+  ArrowRight: () => {
+    if (!isLangSwitchFocused()) gridNav.moveHorizontal(1);
+  },
 };
 
 // This screen's own D-pad/keyboard input — the grid has no open/closed
@@ -366,8 +410,8 @@ document.addEventListener("keydown", (event) => {
 
 // Re-renders this screen's own chrome text (group headings, the
 // offline/error message) in the newly-active language — i18n-ui.js already
-// handles #lang-toggle's own label and click wiring automatically, since
-// it's present in this screen's static markup.
+// handles #lang-toggle's own aria-checked state and click wiring
+// automatically, since it's present in this screen's static markup.
 function refreshChromeLanguage() {
   renderHomeMessage();
   if (lineupStatus === "success" && !scheduleMessage) renderHome();

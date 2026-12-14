@@ -367,6 +367,108 @@ test(`${ENTRY_PAGE} opens the Player screen tuned to the selected channel, and E
   }
 });
 
+// Ticket #196 (part of #195): the language toggle becomes a two-position
+// switch, with the same two fixed labels always present regardless of which
+// language is currently active — this is what makes them "fixed" rather
+// than translated chrome text (data-i18n would swap them out).
+test(`${ENTRY_PAGE} language switch shows both fixed labels, un-translated in either active language`, async () => {
+  const page = await browser.newPage();
+  try {
+    await gotoEntryPage(page);
+
+    const labels = await page.evaluate(() =>
+      Array.from(document.querySelectorAll("#lang-toggle .lang-switch-label")).map((el) => el.textContent),
+    );
+    assert.deepEqual(labels, ["English", "ትግርኛ"]);
+
+    await page.click("#lang-toggle");
+    await page.waitForFunction(() => document.documentElement.lang === "ti", null, { timeout: 2000 });
+
+    const labelsAfterSwitch = await page.evaluate(() =>
+      Array.from(document.querySelectorAll("#lang-toggle .lang-switch-label")).map((el) => el.textContent),
+    );
+    assert.deepEqual(labelsAfterSwitch, ["English", "ትግርኛ"], "expected both labels to stay fixed after switching");
+  } finally {
+    await page.close();
+  }
+});
+
+test(`${ENTRY_PAGE} activating the language switch flips aria-checked, its visual indicator, and <html lang>`, async () => {
+  const page = await browser.newPage();
+  try {
+    await gotoEntryPage(page);
+
+    const before = await page.evaluate(() => {
+      const button = document.getElementById("lang-toggle");
+      return {
+        role: button.getAttribute("role"),
+        checked: button.getAttribute("aria-checked"),
+        lang: document.documentElement.lang,
+        thumbLeft: document.querySelector(".lang-switch-thumb").getBoundingClientRect().left,
+      };
+    });
+    assert.equal(before.role, "switch");
+    assert.equal(before.checked, "false", "expected English (the default) to start unchecked");
+    assert.equal(before.lang, "en");
+
+    await page.click("#lang-toggle");
+    await page.waitForFunction(() => document.documentElement.lang === "ti", null, { timeout: 2000 });
+    await page.waitForTimeout(200); // let the thumb's CSS transition finish before measuring it
+
+    const after = await page.evaluate(() => {
+      const button = document.getElementById("lang-toggle");
+      return {
+        checked: button.getAttribute("aria-checked"),
+        lang: document.documentElement.lang,
+        thumbLeft: document.querySelector(".lang-switch-thumb").getBoundingClientRect().left,
+      };
+    });
+    assert.equal(after.checked, "true");
+    assert.equal(after.lang, "ti");
+    assert.ok(
+      after.thumbLeft > before.thumbLeft,
+      `expected the visual indicator to move toward the Tigrinya label (before ${before.thumbLeft}, after ${after.thumbLeft})`,
+    );
+  } finally {
+    await page.close();
+  }
+});
+
+// ADR-0024: the language switch is its own one-item navigable region above
+// the tile grid, not an item inside it.
+test(`${ENTRY_PAGE} ArrowUp from the top tile row reaches the language switch; ArrowDown returns to the last-remembered tile; Left/Right there are no-ops`, async () => {
+  const page = await browser.newPage();
+  try {
+    await gotoEntryPage(page);
+
+    await page.keyboard.press("ArrowRight"); // establish focus on a top-row tile
+    const topRowChannel = await focusedChannel(page);
+    assert.notEqual(topRowChannel, null, "test setup invalid: expected a tile to be focused");
+
+    await page.keyboard.press("ArrowUp");
+    let focusedId = await page.evaluate(() => document.activeElement?.id ?? null);
+    assert.equal(focusedId, "lang-toggle", "expected ArrowUp from the top row to focus the language switch");
+
+    const langBeforeLeftRight = await page.evaluate(() => document.documentElement.lang);
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowRight");
+    focusedId = await page.evaluate(() => document.activeElement?.id ?? null);
+    const langAfterLeftRight = await page.evaluate(() => document.documentElement.lang);
+    assert.equal(focusedId, "lang-toggle", "expected Left/Right to leave focus on the switch");
+    assert.equal(langAfterLeftRight, langBeforeLeftRight, "expected Left/Right to leave the language unchanged");
+
+    await page.keyboard.press("ArrowDown");
+    const refocusedChannel = await focusedChannel(page);
+    assert.equal(
+      refocusedChannel,
+      topRowChannel,
+      "expected ArrowDown from the switch to return focus to the last-remembered tile, not always the first",
+    );
+  } finally {
+    await page.close();
+  }
+});
+
 test(`${ENTRY_PAGE} is a fixed viewport at the page level, even though the Home screen's own tile grid may scroll`, async () => {
   const page = await browser.newPage();
   try {
