@@ -13,6 +13,7 @@ const EXPECTED_SHELL_ASSETS = [
   "./",
   "index.html",
   "about.html",
+  "privacy.html",
   "style.css",
   "app.js",
   "lineup-data.js",

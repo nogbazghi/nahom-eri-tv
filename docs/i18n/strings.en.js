@@ -105,4 +105,20 @@ export const strings = {
     "If you've paused or want to catch up to what's airing right now, tap <strong>🔴 Go to Live</strong> over the player (or press <kbd>L</kbd>) to jump back to the live broadcast.",
   aboutInstallInstruction:
     "On a phone, you can install Nahom Eri TV like an app — add it to your home screen for one-tap access and instant loading, even on a weak connection.",
+
+  // privacy.html prose (ticket #200, part of spec #198). Describes exactly
+  // what the app/site collects — no vague or inaccurate claims, since this
+  // page is also linked from the Android TV app's eventual Play Store
+  // listing (ticket #203).
+  privacyLocalDataHeading: "What's stored on your device",
+  privacyLocalDataParagraph:
+    "Nahom Eri TV stores two small pieces of information in your browser's local storage, on your own device: which channels you've marked as favorites, and which language (English or Tigrinya) you've chosen. Both stay on your device — neither is ever transmitted anywhere, and clearing your browser's site data erases them.",
+
+  privacyWatchBeaconHeading: "Anonymous channel-watch counter",
+  privacyWatchBeaconParagraph:
+    "To help decide which channels are worth curating further, the app sends a single anonymous signal when you've watched a channel for a sustained stretch: the channel's name, and nothing else. This is sent to a small Cloudflare Worker we run, which checks only that the request came from this site and that the channel is a real one, then increments a weekly counter for that channel. No IP address, device identifier, user-agent, or any other information is read or stored — just an aggregate count of how many times each channel was watched that week.",
+
+  privacyYoutubeHeading: "YouTube's embedded player",
+  privacyYoutubeParagraph:
+    "Every video plays through YouTube's own embedded player, loaded directly from YouTube/Google's servers. That embedded player independently collects and processes data under YouTube's and Google's own privacy policies, separate from anything described above — Nahom Eri TV has no visibility into, or control over, what it collects.",
 };
