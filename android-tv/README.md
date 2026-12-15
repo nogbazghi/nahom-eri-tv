@@ -125,7 +125,20 @@ want to launch it without touching the TV remote.)
 
 A real signed release build (vs. the debug APK above) needs a signing
 keystore — ticket #184's `setup-and-verify.sh` wizard walks through creating
-one, mirroring `tizen/setup-and-verify.sh`'s shape.
+one, mirroring `tizen/setup-and-verify.sh`'s shape. Ticket #199 wires that
+keystore into Gradle: the wizard's Stage 1 also writes a local, gitignored
+`android-tv/keystore.properties` (storeFile/storePassword/keyAlias/
+keyPassword), which `app/build.gradle.kts`'s release `signingConfigs` block
+reads automatically. With that file in place:
+
+```sh
+./gradlew bundleRelease   # -> app/build/outputs/bundle/release/app-release.aab
+```
+
+produces a real signed Android App Bundle (Google Play requires `.aab`, not
+an APK, for TV apps — TV-G1). Without `keystore.properties`, this fails
+loudly with an actionable error instead of silently signing with the debug
+key or producing an unsigned artifact.
 
 ## Hand-verification note
 

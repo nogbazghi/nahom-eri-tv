@@ -243,6 +243,28 @@ warn "Never commit $KEYSTORE_PATH or either password. android-tv/.gitignore alre
 warn "ignores *.keystore and *.jks, but double-check \`git status\` after this step."
 pause "Keystore generated? Press Enter to continue."
 
+# Wire this stage's output into Gradle (ticket #199): write
+# android-tv/keystore.properties, the local, gitignored file
+# app/build.gradle.kts's release signingConfig reads via java.util.Properties().
+# This is the piece that used to be missing — without it, a release build had
+# no signingConfigs block at all and ./gradlew bundleRelease would either fall
+# back to debug signing or produce an unsigned .aab, silently.
+KEYSTORE_ABS_PATH="$KEYSTORE_PATH"
+[[ "$KEYSTORE_ABS_PATH" = /* ]] || KEYSTORE_ABS_PATH="$PWD/$KEYSTORE_PATH"
+KEYSTORE_PROPS_FILE="android-tv/keystore.properties"
+(
+  umask 077
+  {
+    printf 'storeFile=%s\n' "$KEYSTORE_ABS_PATH"
+    printf 'storePassword=%s\n' "$KEYSTORE_PASSWORD"
+    printf 'keyAlias=%s\n' "$KEY_ALIAS"
+    printf 'keyPassword=%s\n' "$KEYSTORE_PASSWORD"
+  } > "$KEYSTORE_PROPS_FILE"
+)
+printf '  %s✓ wrote%s %s\n' "$GREEN" "$RESET" "$KEYSTORE_PROPS_FILE"
+note "Gradle reads this for release signing (app/build.gradle.kts). Gitignored,"
+note "like the keystore itself — double-check \`git status\` shows it untracked."
+
 # ── Stage 2 ────────────────────────────────────────────────────────────────
 stage "Build the APK"
 say "For the first sideload + hand-verification pass, the debug build is"
@@ -257,13 +279,14 @@ step "gradle wrapper --gradle-version 8.9   # once, if gradlew doesn't exist yet
 step "./gradlew assembleDebug"
 note "Produces app/build/outputs/apk/debug/app-debug.apk."
 say "If you'd rather test an actual release build signed with the keystore from"
-say "Stage 1 instead, add a signingConfigs block to app/build.gradle.kts pointing"
-say "at $KEYSTORE_PATH/$KEY_ALIAS, wire it into the release buildType, then run:"
-step "./gradlew assembleRelease"
-note "That wiring isn't done yet in app/build.gradle.kts — this wizard doesn't"
-note "edit build files for you, since the signing config's storeFile path is"
-note "specific to wherever you put the keystore."
-pause "APK built (debug or release)? Press Enter to continue."
+say "Stage 1 instead (Google Play requires a signed Android App Bundle, not an"
+say "APK — TV-G1), this stage already wrote android-tv/keystore.properties, which"
+say "app/build.gradle.kts's release signingConfig reads automatically. Just run:"
+step "./gradlew bundleRelease"
+note "Produces app/build/outputs/bundle/release/app-release.aab, signed with the"
+note "keystore from Stage 1. If keystore.properties is missing/incomplete, this"
+note "fails loudly with an actionable error instead of silently debug-signing."
+pause "APK/AAB built (debug or release)? Press Enter to continue."
 
 # ── Stage 3 ────────────────────────────────────────────────────────────────
 stage "Enable Developer Mode + ADB debugging on the Android TV device"
