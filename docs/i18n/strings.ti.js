@@ -101,4 +101,19 @@ export const strings = {
     "ደው ኢልካ እንተ ኴንካ ወይ ሕጂ ዝካየድ ዘሎ ክትርእዩ እንተደሊኹም፡ ኣብ ልዕሊ ፕሌየር ዘሎ <strong>🔴 ናብ ቀጥታ ኺድ</strong> ጠውቕ (ወይ <kbd>L</kbd> ጠውቕ) ናብቲ ቀጥታ ስርጭት ንምምላስ።",
   aboutInstallInstruction:
     "ኣብ ተሌፎን፡ ንNahom Eri TV ልክዕ ከም ኣፕሊኬሽን ክትተክሎ ትኽእል ኢኻ — ነቲ ናይ ሓደ-ጠውቓ ምብጻሕን ቅጽበታዊ ምጽዓንን ኣብ መበገሲ ገጽካ ወስኾ፡ ዋላ ኣብ ድኹም ርክብ እውን።",
+
+  // privacy.html prose (ticket #200, part of spec #198). Best-effort draft —
+  // see the reviewer note at the top of this file; please review before
+  // merge.
+  privacyLocalDataHeading: "ኣብ መሳርሕኻ እንታይ ይቕመጥ",
+  privacyLocalDataParagraph:
+    "Nahom Eri TV ኣብቲ ናይ ድር ኣሳሳዪኻ 'local storage' ዝበሃል ቦታ፡ ኣብ ገዛእ መሳርሕኻ፡ ክልተ ንኣሽቱ ሓበሬታ ይቕምጥ፦ ኣየኖት ቻነላት ከም ፍሉያት ምልክት ከም ዝገበርካን፡ ከምኡውን ኣየናይ ቋንቋ (እንግሊዝኛ ወይ ትግርኛ) ከም ዝመረጽካን። ክልቲኡ ኣብ መሳርሕኻ ጥራይ እዩ ዝነብር — ናብ ካልእ ቦታ ከቶ ኣይልኣኽን፡ ከምኡውን ናይ ድር ኣሳሳዪኻ 'site data' እንተ ደምሲስካ ይጠፍእ።",
+
+  privacyWatchBeaconHeading: "ስም-ኣልቦ ናይ ቻነል ተዓዘብቲ መቑጸሪ",
+  privacyWatchBeaconParagraph:
+    "ኣየናይ ቻነል ተወሳኺ ኣቓልቦ ከም ዝግብኦ ንምውሳን፡ እዛ ኣፕሊኬሽን ንቐጻሊ ግዜ ቻነል ምስ ረኣኻ ሓደ ስም-ኣልቦ ምልክት ትልእኽ፦ ጥራይ ስም እቲ ቻነል፡ ካልእ ዋላ ሓንቲ የብሉን። እዚ ናብ ሓደ ንእሽቶ Cloudflare Worker ንሕና ንኻየዶ ዝልኣኽ ኮይኑ፡ እቲ ጠለብ ካብዛ ገጽ ከም ዝመጸን እቲ ቻነል ሓቀኛ ምዃኑን ጥራይ ይረጋገጽ፡ ድሕርዚ ነቲ ቻነል ሰሙናዊ መቑጸሪ ይውስኽ። ዋላ ሓንቲ IP ኣድራሻ፡ መለለዪ መሳርሒ፡ user-agent፡ ወይ ካልእ ሓበሬታ ኣይንበብን ወይ ኣይኽዘንን — ጥራይ ጠቕላላ ቑጽሪ ናይቲ ሰሙን ኣየናይ ቻነል ክንደይ ግዜ ከም ዝተራእየ እዩ።",
+
+  privacyYoutubeHeading: "ናይ YouTube ዝተጠቕለለ ፕሌየር",
+  privacyYoutubeParagraph:
+    "ነፍሲ ወከፍ ቪድዮ ብናይ YouTube ገዛእ ርእሱ ዝተጠቕለለ ፕሌየር እዩ ዝጻወት፡ ብቐጥታ ካብ ሰርቨራት YouTube/Google ዝጽዓን። እቲ ዝተጠቕለለ ፕሌየር፡ ካብቲ ኣብ ላዕሊ ተገሊጹ ዘሎ ፍሉይ ኮይኑ፡ ብገዛእ ርእሱ ብመሰረት ፖሊሲታት ግላዊነት YouTube ከምኡውን Google ሓበሬታ ይእክብን ይሰርሕን — Nahom Eri TV እንታይ ከም ዝእክብ ዝርእዮ ወይ ዝቆጻጸሮ ነገር የብሉን።",
 };

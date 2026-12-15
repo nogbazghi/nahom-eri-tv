@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy Policy — Nahom Eri TV</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="theme-color" content="#0b0b0d" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Eri TV" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>Nahom Eri TV</h1>
+    <nav class="site-nav">
+      <a href="index.html">TV</a>
+      <a href="about.html">About</a>
+      <button id="lang-toggle" type="button" class="lang-switch" role="switch" aria-checked="false">
+        <span class="lang-switch-thumb" aria-hidden="true"></span>
+        <span class="lang-switch-label" data-lang="en">English</span>
+        <span class="lang-switch-label" data-lang="ti">ትግርኛ</span>
+      </button>
+    </nav>
+  </header>
+
+  <main class="about">
+    <h2 data-i18n="privacyLocalDataHeading">What's stored on your device</h2>
+    <p data-i18n="privacyLocalDataParagraph">
+      Nahom Eri TV stores two small pieces of information in your browser's
+      local storage, on your own device: which channels you've marked as
+      favorites, and which language (English or Tigrinya) you've chosen.
+      Both stay on your device — neither is ever transmitted anywhere, and
+      clearing your browser's site data erases them.
+    </p>
+
+    <h2 data-i18n="privacyWatchBeaconHeading">Anonymous channel-watch counter</h2>
+    <p data-i18n="privacyWatchBeaconParagraph">
+      To help decide which channels are worth curating further, the app
+      sends a single anonymous signal when you've watched a channel for a
+      sustained stretch: the channel's name, and nothing else. This is sent
+      to a small Cloudflare Worker we run, which checks only that the
+      request came from this site and that the channel is a real one, then
+      increments a weekly counter for that channel. No IP address, device
+      identifier, user-agent, or any other information is read or stored —
+      just an aggregate count of how many times each channel was watched
+      that week.
+    </p>
+
+    <h2 data-i18n="privacyYoutubeHeading">YouTube's embedded player</h2>
+    <p data-i18n="privacyYoutubeParagraph">
+      Every video plays through YouTube's own embedded player, loaded
+      directly from YouTube/Google's servers. That embedded player
+      independently collects and processes data under YouTube's and
+      Google's own privacy policies, separate from anything described above
+      — Nahom Eri TV has no visibility into, or control over, what it
+      collects.
+    </p>
+  </main>
+
+  <footer>
+    <p><a href="index.html">TV</a></p>
+  </footer>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("sw.js").catch((err) => {
+          console.error("Service worker registration failed:", err);
+        });
+      });
+    }
+  </script>
+  <script type="module" src="i18n-ui.js"></script>
+</body>
+</html>
