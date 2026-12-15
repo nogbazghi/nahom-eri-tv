@@ -36,7 +36,7 @@ android-tv/
             ├── layout/activity_main.xml       # full-screen <WebView>
             ├── values/{strings,colors,themes}.xml
             ├── mipmap-xxxhdpi/ic_launcher*.png  # reused from docs/icons/icon-192.png
-            └── drawable-xhdpi/banner.png         # ⚠ placeholder — see below
+            └── drawable-xhdpi/banner.png         # store-ready TV banner — see below
 ```
 
 `MainActivity` is deliberately the entire app: it configures the `WebView`
@@ -74,21 +74,33 @@ already translates D-pad input into the same arrow-key DOM `keydown` events
 `nav.js` (unmodified, reused as-is) already handles for keyboard input on
 the plain website.
 
-### Placeholder banner art
+### Store graphics
 
-`app/src/main/res/drawable-xhdpi/banner.png` is a **generated placeholder**
-(320×180px, the standard Android TV banner size at xhdpi density — a solid
-dark fill in the site's own theme color with a border, just enough to read
-as a deliberate tile rather than a blank image) — there was no existing
-320×180 source asset to draw from, unlike the app icon below. Replace it
-with real design art before this ships anywhere beyond sideloading onto the
-owner's own device. The launcher icon (`ic_launcher.png` /
-`ic_launcher_round.png`) *is* real source art, reused unmodified from
-`docs/icons/icon-192.png` — note that "round" copy is literally the same
-square PNG, not actually circle-masked, since there's no separate round
-source asset either; Android TV's own launcher never renders the round
-variant (that's a phone/tablet launcher concept), so this only matters if
-the app is ever side-loaded onto a non-TV device too.
+`app/src/main/res/drawable-xhdpi/banner.png` (320×180px, the standard
+Android TV banner size at xhdpi density) and
+`../store-graphics/feature-graphic.png` (1024×500px, the Play Console
+feature graphic — no equivalent existed before ticket #201) are both
+generated programmatically — not hand-drawn — by
+[`docs/generate-store-graphics.mjs`](../docs/generate-store-graphics.mjs),
+which renders a small HTML+CSS page built from the real brand palette
+(`docs/style.css`'s `--surface`/`--accent`/`--accent-ink`/`--fg` tokens) and
+the "Nahom Eri TV" wordmark, and screenshots it with Playwright at the exact
+target size — the same technique this repo already uses for every other
+visual artifact, rather than adding an image-generation dependency. Re-run
+that script and commit the resulting PNGs after any palette/wordmark
+change. `../store-graphics/` also holds `screenshot-home.png` and
+`screenshot-player.png` — real, unaltered captures of the Home and Player
+screens (ticket #201), satisfying Google Play's TV-G4 requirement for at
+least one real screenshot of each.
+
+The launcher icon (`ic_launcher.png` / `ic_launcher_round.png`) *is* real
+source art, reused unmodified from `docs/icons/icon-192.png` — note that
+"round" copy is literally the same square PNG, not actually circle-masked,
+since there's no separate round source asset either; Android TV's own
+launcher never renders the round variant (that's a phone/tablet launcher
+concept), so this only matters if the app is ever side-loaded onto a
+non-TV device too. `docs/icons/icon-512.png` is reused as-is (unmodified)
+for the Play Console hi-res icon.
 
 ## Building and installing
 
