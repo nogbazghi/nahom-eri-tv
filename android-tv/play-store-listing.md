@@ -50,11 +50,10 @@ and `aboutViewershipDisclosure`, via `docs/i18n/strings.en.js`):
 > privacy policy at
 > [https://nogbazghi.github.io/nahom-eri-tv/privacy.html](https://nogbazghi.github.io/nahom-eri-tv/privacy.html).
 
-(That privacy-policy page is ticket #200's deliverable. As of this
-writing it has not yet been merged into `spec/198-play-store-release`,
-but the URL is predictable — it will be hosted at the same GitHub Pages
-root as every other page in `docs/` — so it's referenced here regardless
-of merge order.)
+(That privacy-policy page is ticket #200's deliverable. It is merged into
+`spec/198-play-store-release` as `docs/privacy.html`; once this branch
+merges to `main` and the site redeploys, it will be live at the URL above,
+the same GitHub Pages root as every other page in `docs/`.)
 
 **Listing language:** English only. Tigrinya is not a supported Play
 Console store-listing language (the in-app language toggle is unaffected

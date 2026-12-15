@@ -63,7 +63,9 @@ Audited `android-tv/app/src/main/AndroidManifest.xml` (and the behavior it depen
 - [ ] **TV-G1** (AAB mandatory) — **not yet cross-referenceable; known, expected dependency gap.** Ticket #199 (release signing / `bundleRelease` wiring) has not landed: no `ticket/199-release-signing` branch exists on `origin`, and `android-tv/app/build.gradle.kts` has no release `signingConfigs` block yet (confirmed by reading the file this session). There is no signed `.aab` output yet to check. This criterion can't be marked pass/fail until #199 lands; recording the dependency rather than assuming either outcome.
 - Result recorded here per #202's own acceptance criteria, matching this file's established hand-verification convention.
 
-**Summary: 5 of 7 criteria confirmed passing this session (TV-ML, TV-DP, TV-DB, orientation/no-letterboxing, touchscreen-not-required). The remaining 2 (TV-LB/TV-BN art, TV-G1) are not failures — they're known, expected gaps blocked on tickets #201 and #199 respectively, exactly as #202 anticipated. No manifest defect was found, so no manifest change was made.**
+**Summary: 7 of 7 criteria now passing — see the superseding note immediately below; all 7 were confirmed passing by the time tickets #201 and #199 landed on this branch.**
+
+**Supersedes the TV-LB/TV-BN and TV-G1 entries above — both dependency gaps are now closed.** Ticket #201's real store-graphics work has landed on this branch: `android-tv/app/src/main/res/drawable-xhdpi/banner.png` is now real 320×180 banner art (no longer the ticket #182 placeholder this section originally flagged). Ticket #199's release-signing wiring has also landed (see the "Ticket #199" entry right below this one), with a verified `bundleRelease` run producing a `jarsigner`-verified signed `.aab` — closing TV-G1. With both dependencies resolved, all 7 TV App Quality Tiers "TV Ready" criteria audited in this section now pass; no manifest defect was ever found, and no manifest change was needed.
 
 ## Ticket #199 — Release signing wired into Gradle
 
