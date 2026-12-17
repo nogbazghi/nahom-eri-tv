@@ -38,7 +38,21 @@ import { visibleFavorites } from "./favorites.js";
 // Debounced so flicking across several tiles quickly doesn't fire a burst
 // of real YouTube embed requests for tiles the viewer never settles on —
 // carried over from the /prototype this is modeled on (ADR-0023).
-const PREVIEW_DEBOUNCE_MS = 200;
+//
+// 200ms (the /prototype's original value) was too short to actually achieve
+// that: a real viewer's "glance, then move to the next tile" dwell while
+// browsing routinely runs 300-500ms per tile, well past a 200ms debounce,
+// so nearly every tile focus still bootstraps a full, autoplaying YouTube
+// IFrame Player — an inherently heavy embed (network fetch, player JS,
+// video decode init). On the Android TV WebView that bootstrap work landed
+// on the main thread right as the next D-pad press needed to repaint,
+// producing exactly the dropped-frame/long-task stalls a viewer perceives
+// as choppy navigation — diagnosed by driving real D-pad input against the
+// real embed and measuring longtasks/frame gaps (see
+// docs/browser-tests/androidtv-tile-preview-debounce.test.js). 600ms clears
+// comfortable continuous-browsing pace while still starting the preview
+// quickly once a viewer actually stops to look.
+const PREVIEW_DEBOUNCE_MS = 600;
 
 let allVideos = [];
 let schedules = {};
