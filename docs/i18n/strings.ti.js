@@ -41,11 +41,6 @@ export const strings = {
   // Corner badge empty state (docs/app.js showEmptyState()).
   nothingInLineupLabel: "ገና ኣብ መስርዕ የለን",
 
-  // Dead: #unmute/toggleMute() were removed (ticket #209, part of spec
-  // #208) — these two keys are left for ticket #210 to delete.
-  tapToMuteLabel: "🔊 ድምጺ ንምጥፋእ ጠውቕ",
-  tapToUnmuteLabel: "🔇 ድምጺ ንምክፋት ጠውቕ",
-
   // #go-live (docs/app.js goLive()) — also the button's static initial text
   // in index.html (ticket #55, part of #46).
   goLiveLabel: "🔴 ናብ ቀጥታ ኺድ",
