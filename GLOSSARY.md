@@ -73,7 +73,7 @@ A dedicated, store-distributed packaging of the existing web guide/player for a 
 _Avoid_: Native app (implies a rebuild; these reuse the existing web codebase as-is), Smart TV app (ambiguous with a TV's own built-in apps)
 
 **Favorite**:
-A viewer's own marking of a Channel for quick return, kept only in that browser/device's storage (nothing is synced or shared). Favoriting doesn't reorganize the guide — it only pins the channel into its own section for faster access. Applies to Channel rows only; a Live event row is too short-lived to be worth favoriting.
+A viewer's own marking of a Channel for quick return, kept only in that browser/device's storage (nothing is synced or shared). Favoriting doesn't reorganize the guide — it only pins the channel into its own section for faster access. Applies to Channel rows only; a Live event row is too short-lived to be worth favoriting. How a viewer marks one varies by platform: phone/web's per-row star button vs. Android TV's long-press gesture — see Favorite toggle (TV).
 _Avoid_: Bookmark (already used elsewhere for the channel-in-URL shareability behavior, a different concept), Pin, Star (these name the UI affordance, not the concept)
 
 **Favorites section**:
@@ -101,6 +101,10 @@ _Avoid_: Player (ambiguous with the embedded video player element itself, presen
 **Preview clip**:
 A muted, looping autoplay of a Channel's current video, shown in place of a Channel tile's thumbnail the moment a viewer lands on it (D-pad focus or mouse hover) on the Android TV Home screen. Stops and reverts to the thumbnail the moment focus/hover moves off.
 _Avoid_: Hover preview (TV has no hover — D-pad focus is the real trigger; the name shouldn't imply a mouse-only feature)
+
+**Favorite toggle (TV)**:
+A long-press (~600ms, matching Android's own native long-press convention) on Center/Enter while a Channel tile is focused — the Android TV Home screen's equivalent of phone/web's per-row star button, which has no tile-grid analogue of its own. A normal short press still opens the Player screen, unchanged. Instant and silent, same as phone/web's toggle (no confirmation dialog); every tile shows a persistent star badge reflecting current favorited state (reusing phone/web's existing icon), and the tile's accessible name updates the same way phone/web's `addToFavoritesAriaLabel`/`removeFromFavoritesAriaLabel` does. No onboarding hint ships for it — long-press-to-favorite is treated as a familiar enough convention from other TV apps already. See [ADR-0026](./docs/adr/0026-android-tv-favoriting-is-a-long-press-on-the-tile.md).
+_Avoid_: Long-press (names the gesture only, not the feature it triggers), Star button (phone/web's term for an actual separate control — this is a gesture on the tile itself, not a second focusable element)
 
 ### Viewership
 
