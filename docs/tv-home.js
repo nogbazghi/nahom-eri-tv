@@ -32,8 +32,8 @@ import { channelNowState as channelNowStatePure } from "./schedule.js";
 import { isChannelAvailable } from "./channel-availability.js";
 import { createGridNav, createListNav } from "./nav.js";
 import { visibleLiveEvents } from "./live-events.js";
-import { getFavorites, pruneFavorites } from "./favorites-ui.js";
-import { visibleFavorites } from "./favorites.js";
+import { getFavorites, pruneFavorites, toggleFavoriteState } from "./favorites-ui.js";
+import { visibleFavorites, isFavorite } from "./favorites.js";
 
 // Debounced so flicking across several tiles quickly doesn't fire a burst
 // of real YouTube embed requests for tiles the viewer never settles on —
@@ -53,6 +53,13 @@ import { visibleFavorites } from "./favorites.js";
 // comfortable continuous-browsing pace while still starting the preview
 // quickly once a viewer actually stops to look.
 const PREVIEW_DEBOUNCE_MS = 600;
+
+// Ticket #221 (part of spec #220, ADR-0026): how long a tile's Enter/Space/
+// mousedown must be held before it's a long-press (favorite-toggle) rather
+// than a short press (open the Player screen) — matches Android's own
+// native long-press convention (ViewConfiguration.getLongPressTimeout()'s
+// default).
+const FAVORITE_LONG_PRESS_MS = 600;
 
 let allVideos = [];
 let schedules = {};
@@ -172,17 +179,125 @@ function wirePreview(tile, mediaEl, getPreviewTarget) {
   tile.addEventListener("blur", stopPreview);
 }
 
-// Every tile's shared keydown handling: Enter/Space normally also fires a
-// native `click` on a <button> — preventDefault() here stops that so
-// gridNav.activate() (below) is the one and only path, the same
-// preventDefault-then-activate() pattern app.js's own guide rows use.
+// Every tile's shared activation handling: a short press (keyboard/D-pad
+// Enter/Space, or a mouse click) opens the Player screen via
+// gridNav.activate(), same as before ticket #221. A long-press (held past
+// FAVORITE_LONG_PRESS_MS) instead toggles the tile's own Channel favorited —
+// mutually exclusive outcomes of the same single press, not two separate
+// controls (ADR-0026): whichever fires first wins, and the other is
+// suppressed. Live event tiles have no dataset.channel, so a long-press on
+// one is a no-op by construction, the same way gridNav's own onActivate
+// already is for them.
+//
+// The long-press timer callback only applies the toggle and this tile's own
+// instant badge update (Q6 of the grilling session this ticket came from:
+// no hold-progress indicator, just an instant update) — it deliberately
+// does NOT re-render the whole grid yet, even though a toggle changes the
+// Favorites section's membership. renderHome() tears down and rebuilds
+// every tile (gridEl.innerHTML = ""), and doing that while the key/mouse
+// button triggering it is *still physically held down* would destroy this
+// very tile out from under its own still-in-progress press — including
+// firing its `blur` listener synchronously, which would race the flag this
+// function relies on. So the full re-render is deferred to finishLongPress,
+// called once the press actually ends (keyup/mouseup) — by then nothing is
+// still being held, so rebuilding the grid is safe.
+//
+// Keyboard and mouse take different short-press paths (keydown/keyup here
+// drives gridNav.activate() the same preventDefault-then-activate() pattern
+// app.js's own guide rows use; a plain mouse click bypasses gridNav entirely
+// and calls openPlayerScreen() directly, since gridNav's own focusedIndex
+// only tracks keyboard/D-pad focus, not wherever a mouse happens to click).
 function wireActivation(tile) {
-  tile.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      gridNav.activate();
+  let longPressTimer = null;
+  let longPressFired = false;
+  let mouseWasLongPress = false;
+
+  function cancelLongPress() {
+    if (longPressTimer !== null) {
+      clearTimeout(longPressTimer);
+      longPressTimer = null;
     }
+  }
+
+  function startLongPress() {
+    longPressFired = false;
+    cancelLongPress();
+    longPressTimer = setTimeout(() => {
+      longPressFired = true;
+      longPressTimer = null;
+      if (tile.dataset.channel) {
+        toggleFavoriteState(tile.dataset.channel);
+        applyFavoriteBadge(tile, tile.dataset.channel);
+      }
+    }, FAVORITE_LONG_PRESS_MS);
+  }
+
+  // Called once the press physically ends. Captures whether this was a
+  // long press *before* the deferred renderHome() runs (which would
+  // otherwise race this same read via the blur it fires on this tile), and
+  // returns that captured answer for the caller to act on.
+  function finishLongPress() {
+    cancelLongPress();
+    const wasLongPress = longPressFired;
+    if (wasLongPress) renderHome();
+    return wasLongPress;
+  }
+
+  tile.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    if (event.repeat) return; // native key-autorepeat while held — already-running timer owns this press
+    startLongPress();
   });
+  tile.addEventListener("keyup", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    if (!finishLongPress()) gridNav.activate();
+  });
+
+  tile.addEventListener("mousedown", startLongPress);
+  tile.addEventListener("mouseup", () => {
+    mouseWasLongPress = finishLongPress();
+  });
+  // The native "click" that follows mouseup regardless of how long the
+  // mousedown was held — mouseWasLongPress (captured by the mouseup handler
+  // just before it ran) decides whether this short-press path actually
+  // opens the Player screen.
+  tile.addEventListener("click", () => {
+    if (mouseWasLongPress) {
+      mouseWasLongPress = false;
+      return;
+    }
+    if (tile.dataset.channel) openPlayerScreen(tile.dataset.channel);
+  });
+
+  // A press abandoned mid-hold (focus moves away before keyup/mouseup ever
+  // fires) just cancels — no toggle, nothing to finish.
+  tile.addEventListener("blur", () => {
+    cancelLongPress();
+    longPressFired = false;
+  });
+}
+
+// Shows a Channel tile's current favorited state: a star badge overlaid on
+// the thumbnail (docs/favorites-ui.js's own phone/web toggle button uses the
+// exact same glyphs, reused here for visual consistency — ADR-0026), and an
+// aria-label reflecting it on the tile itself. Unlike phone/web's
+// addToFavoritesAriaLabel/removeFromFavoritesAriaLabel (which label a
+// *separate* toggle control), this tile is both the activator and the
+// favorite-toggle, so its own accessible name just states current state
+// rather than naming an action. Re-applied fresh on every render, same as
+// every other per-tile value here.
+function applyFavoriteBadge(tile, name) {
+  const favorited = isFavorite(getFavorites(), name);
+  // Idempotent — called again for the instant mid-press update
+  // (wireActivation's long-press timer), not just at initial build, so it
+  // updates an existing badge in place rather than stacking a second one.
+  const badge = tile.querySelector(".tv-tile-favorite-badge") ?? document.createElement("span");
+  badge.className = "tv-tile-favorite-badge";
+  badge.textContent = favorited ? "★" : "☆";
+  badge.setAttribute("aria-hidden", "true");
+  if (!badge.isConnected) tile.querySelector(".tv-tile-media").appendChild(badge);
+  tile.setAttribute("aria-label", favorited ? `${name}, ${t("favoritedStateAriaLabel")}` : name);
 }
 
 function buildTileShell() {
@@ -229,13 +344,13 @@ function buildChannelTile(name) {
     return tile;
   }
 
+  applyFavoriteBadge(tile, name);
   thumb.src = thumbnailUrl(videos[index].id);
   wirePreview(tile, media, () => {
     const now = channelNowState(name);
     return now.index === -1 ? null : { videoId: now.videos[now.index].id, startSeconds: now.offset };
   });
   wireActivation(tile);
-  tile.addEventListener("click", () => openPlayerScreen(name));
 
   return tile;
 }
@@ -253,9 +368,9 @@ function buildLiveEventTile(event) {
   return tile;
 }
 
-function buildGroup(heading, tiles) {
+function buildGroup(heading, tiles, { isFavoritesSection = false } = {}) {
   const section = document.createElement("section");
-  section.className = "tv-group";
+  section.className = isFavoritesSection ? "tv-group tv-group--favorites" : "tv-group";
 
   const headingEl = document.createElement("h2");
   headingEl.className = "tv-group-heading";
@@ -286,12 +401,22 @@ function renderHome() {
 
   const favoriteNames = visibleFavorites(getFavorites(), channelNames);
   if (favoriteNames.length > 0) {
-    gridEl.appendChild(buildGroup(t("favoritesSectionLabel"), favoriteNames.map(buildChannelTile)));
+    gridEl.appendChild(
+      buildGroup(t("favoritesSectionLabel"), favoriteNames.map(buildChannelTile), { isFavoritesSection: true }),
+    );
   }
 
   gridEl.appendChild(buildGroup(t("channelsSectionLabel"), channelNames.map(buildChannelTile)));
 
-  gridNav.focusWhere((tile) => tile.dataset.channel === lastFocusedChannel);
+  // Excludes the Favorites-section copy specifically, never just the first
+  // match: every channel always has exactly one full-list copy, the one
+  // stable target to land back on, unlike the Favorites-section copy, which
+  // can vanish out from under an un-favorite (ticket #221) — the same
+  // reasoning app.js's own onFavoriteToggled() already established for the
+  // guide's own two copies of a favorited row.
+  gridNav.focusWhere(
+    (tile) => tile.dataset.channel === lastFocusedChannel && !tile.closest(".tv-group--favorites"),
+  );
 }
 
 // Column count read from actual rendered layout, not hardcoded — the grid

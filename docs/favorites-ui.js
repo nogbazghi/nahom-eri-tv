@@ -53,6 +53,17 @@ export function pruneFavorites(channelNames) {
   }
 }
 
+// Toggles `channelName`'s favorited state and persists it — the one shared
+// place this happens (ticket #221/ADR-0026), called by both this module's
+// own per-row toggle button below and the Android TV Home screen's
+// long-press gesture (docs/tv-home.js), so the two platforms can never
+// drift apart on what "toggling a favorite" actually does.
+export function toggleFavoriteState(channelName) {
+  favorites = toggleFavorite(favorites, channelName);
+  persistFavorites(favorites);
+  return isFavorite(favorites, channelName);
+}
+
 // Applies `channelName`'s current favorited state to its own toggle button —
 // called right after building it, and again after every tap of it. A full
 // guide re-render isn't needed for either case: favorite state doesn't yet
@@ -87,8 +98,7 @@ export function createFavoriteToggle(channelName, onChange) {
     // would otherwise also switch to this channel — the toggle must work
     // without tuning in.
     event.stopPropagation();
-    favorites = toggleFavorite(favorites, channelName);
-    persistFavorites(favorites);
+    toggleFavoriteState(channelName);
     onChange(channelName);
   };
 

@@ -27,6 +27,11 @@ export const strings = {
   addToFavoritesAriaLabel: "ናብ ፍሉያት ወስኽ",
   removeFromFavoritesAriaLabel: "ካብ ፍሉያት ኣልግስ",
 
+  // Android TV Home screen's own favorite-toggle (docs/tv-home.js, ticket
+  // #221/ADR-0026). Best-effort draft — see the reviewer note at the top
+  // of this file.
+  favoritedStateAriaLabel: "ፍሉይ",
+
   // Favorites section heading (docs/app.js buildFavoritesSection()), ticket
   // #93, part of #89. Best-effort draft — see the reviewer note at the top
   // of this file.
