@@ -40,11 +40,6 @@ export const strings = {
   // Corner badge empty state (docs/app.js showEmptyState()).
   nothingInLineupLabel: "Nothing in the lineup yet",
 
-  // Dead: #unmute/toggleMute() were removed (ticket #209, part of spec
-  // #208) — these two keys are left for ticket #210 to delete.
-  tapToMuteLabel: "🔊 Tap to mute",
-  tapToUnmuteLabel: "🔇 Tap to unmute",
-
   // #go-live (docs/app.js goLive()) — also the button's static initial text
   // in index.html. Text stays the same whether enabled or disabled; only the
   // native `disabled` attribute changes (ticket #55, part of #46).
