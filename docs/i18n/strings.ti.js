@@ -41,8 +41,8 @@ export const strings = {
   // Corner badge empty state (docs/app.js showEmptyState()).
   nothingInLineupLabel: "ገና ኣብ መስርዕ የለን",
 
-  // #unmute (docs/app.js toggleMute()) — also the button's static initial
-  // text in index.html (the player starts muted).
+  // Dead: #unmute/toggleMute() were removed (ticket #209, part of spec
+  // #208) — these two keys are left for ticket #210 to delete.
   tapToMuteLabel: "🔊 ድምጺ ንምጥፋእ ጠውቕ",
   tapToUnmuteLabel: "🔇 ድምጺ ንምክፋት ጠውቕ",
 
@@ -94,7 +94,7 @@ export const strings = {
 
   aboutHowToUseHeading: "ብኸመይ ትጥቀመሉ",
   aboutUnmuteInstructionHtml:
-    "ጥራይ ክፈቶ — ቻነል ብቕጽበት ይጅምር፡ ብመጀመርታ ብዘይ ድምጺ። ነቲ ናይ ድምጺ መኽፈቲ መልጎም ጠውቕ (ወይ <kbd>M</kbd> ጠውቕ) ድምጺ ንምክፋት።",
+    "ጥራይ ክፈቶ — ቻነል ብቕጽበት ምስ ድምጺ ይጅምር። ብራውዘርካ ምስ ገጽ ከይተራኸብካ ምጅማር እንተዘይፈቒዱ፡ ኣብ ዝኾነ ቦታ (ወይ ዝኾነ መልጎም) ሓንሳብ ጠውቕ ምእንቲ ክጅምር።",
   aboutGuideInstructionHtml:
     "እንታይ ይካየድ ከምዘሎ ንምርኣይ ወይ ቻነል ንምቕያር፡ ነቲ መደብ ክፈቶ — ኣብቲ ናይ ስራሕ መሳርሒ <strong>መደብ</strong> ጠውቕ (ወይ <kbd>G</kbd> ጠውቕ)፡ ድሕርዚ ናብ ላዕሊ/ታሕቲ ዝቕይር ወይ ቀጥ ዝበለ ምንቅስቓስ ተጠቒምካ ኣብ መንጎ ቻነላት ንቀሳቐስ፡ ከምኡውን <kbd>Enter</kbd> ጠውቕ (ወይ ተንከፍ፡ ወይ ናብ የማን ኣንቀሳቕስ) ንምጽምባር። <kbd>Esc</kbd> ጠውቕ ነቲ መደብ ንምዕጻው።",
   aboutGoLiveInstructionHtml:

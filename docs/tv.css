@@ -34,9 +34,9 @@ body {
 }
 
 /* #player-wrap fills the whole screen instead of style.css's bounded
-   16:9-within-a-960px-column treatment — the corner badge/unmute/Go to
-   Live overlays below are positioned relative to this full viewport, not
-   a phone-sized video frame. */
+   16:9-within-a-960px-column treatment — the corner badge/Go to Live
+   overlays below are positioned relative to this full viewport, not a
+   phone-sized video frame. */
 #player-wrap {
   position: absolute;
   inset: 0;
@@ -69,7 +69,7 @@ body {
   display: none;
 }
 
-/* ---------- TV-scale corner badge / Go to Live / unmute ---------- */
+/* ---------- TV-scale corner badge / Go to Live ---------- */
 
 #corner-badge {
   top: 2.5rem;
@@ -94,25 +94,16 @@ body {
   max-width: 60ch;
 }
 
-#unmute,
 #go-live {
   bottom: 2.5rem;
   font-size: 1.05rem;
   padding: 0.7rem 1.4rem;
-}
-
-#unmute {
-  right: 2.5rem;
-}
-
-#go-live {
   left: 2.5rem;
 }
 
 /* D-pad focus rings sized to actually read from a couch, not a mouse-hover
    outline — the one new "focus treatment" this screen needs, since Go to
-   Live/unmute/retry are its only focusable controls (no tile grid yet). */
-#unmute:focus-visible,
+   Live/retry are its only focusable controls (no tile grid yet). */
 #go-live:focus-visible,
 #player-stall-retry:focus-visible {
   outline: 3px solid var(--accent);

@@ -90,7 +90,6 @@ const playerWrap = document.getElementById("player-wrap");
 const badgeNum = document.getElementById("badge-num");
 const badgeName = document.getElementById("badge-name");
 const badgeTitle = document.getElementById("badge-title");
-const unmuteButton = document.getElementById("unmute");
 const goLiveButton = document.getElementById("go-live");
 const playerStallFallback = document.getElementById("player-stall-fallback");
 const playerStallMessageEl = document.getElementById("player-stall-message");
@@ -678,7 +677,6 @@ function onPlayerReady() {
     clearTimeout(playerStallTimeoutId);
     playerStallTimeoutId = null;
   }
-  player.mute();
   playerReady = true;
   tryStartPlayback();
 }
@@ -739,31 +737,15 @@ function onPlayerError() {
   advanceToNext();
 }
 
-// A real toggle (not the one-shot "unmute and hide forever" it used to be) —
-// needed so the "M" shortcut means something coming back from a muted state,
-// not just a second way to do the one thing the button already did.
-function toggleMute() {
-  if (!player) return;
-  if (player.isMuted()) {
-    player.unMute();
-    unmuteButton.textContent = t("tapToMuteLabel");
-  } else {
-    player.mute();
-    unmuteButton.textContent = t("tapToUnmuteLabel");
-  }
-}
-
 // Re-renders every piece of chrome text this module owns that isn't static
 // markup, in the newly-active language — called once at startup (to sync
-// #guide-toggle/#unmute past their static HTML defaults, which only match
-// English) and again on every language toggle (ticket #31, spec #22). Each
-// piece only re-renders if it's actually showing right now, using the same
-// state this module already tracks, so toggling the language never changes
-// *what's* on screen, just which language it reads in.
+// #guide-toggle past its static HTML default, which only matches English)
+// and again on every language toggle (ticket #31, spec #22). Each piece only
+// re-renders if it's actually showing right now, using the same state this
+// module already tracks, so toggling the language never changes *what's* on
+// screen, just which language it reads in.
 function refreshChromeLanguage() {
   guideToggle.textContent = guideOpen ? t("guideToggleCloseLabel") : t("guideToggleOpenLabel");
-  unmuteButton.textContent =
-    player && !player.isMuted() ? t("tapToMuteLabel") : t("tapToUnmuteLabel");
   goLiveButton.textContent = t("goLiveLabel");
   if (guideOpen) renderGuide();
   if (lineupEmpty) showEmptyState();
@@ -774,7 +756,6 @@ function refreshChromeLanguage() {
 onLanguageChange(refreshChromeLanguage);
 refreshChromeLanguage();
 
-unmuteButton.addEventListener("click", toggleMute);
 guideToggle.addEventListener("click", toggleGuide);
 goLiveButton.addEventListener("click", goLive);
 
@@ -808,11 +789,6 @@ document.addEventListener("keydown", (event) => {
   if (casting) return;
 
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-
-  if (key === "m") {
-    toggleMute();
-    return;
-  }
 
   if (key === "Escape") {
     closeGuide();
@@ -855,7 +831,6 @@ function constructPlayer() {
     width: "100%",
     playerVars: {
       autoplay: 1,
-      mute: 1,
       controls: 1,
       playsinline: 1,
     },

@@ -40,8 +40,8 @@ export const strings = {
   // Corner badge empty state (docs/app.js showEmptyState()).
   nothingInLineupLabel: "Nothing in the lineup yet",
 
-  // #unmute (docs/app.js toggleMute()) — also the button's static initial
-  // text in index.html (the player starts muted).
+  // Dead: #unmute/toggleMute() were removed (ticket #209, part of spec
+  // #208) — these two keys are left for ticket #210 to delete.
   tapToMuteLabel: "🔊 Tap to mute",
   tapToUnmuteLabel: "🔇 Tap to unmute",
 
@@ -98,7 +98,7 @@ export const strings = {
 
   aboutHowToUseHeading: "How to use it",
   aboutUnmuteInstructionHtml:
-    "Just open it — a channel starts playing right away, muted at first. Tap the unmute button (or press <kbd>M</kbd>) to turn on sound.",
+    "Just open it — a channel starts playing right away, with sound. If your browser blocks that until you interact with the page, tap anywhere (or press any key) once to start it.",
   aboutGuideInstructionHtml:
     "To see what's on or switch channels, open the guide — tap <strong>Guide</strong> in the toolbar (or press <kbd>G</kbd>), then use the up/down arrows or a vertical swipe to move between channels, and press <kbd>Enter</kbd> (or tap, or swipe right) to tune in. Press <kbd>Esc</kbd> to close the guide.",
   aboutGoLiveInstructionHtml:

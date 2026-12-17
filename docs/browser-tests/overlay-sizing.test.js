@@ -27,7 +27,6 @@ const CEILING_REM = {
   num: 1.6,
   name: 0.68,
   title: 0.82,
-  unmute: 0.85,
   goLive: 0.85,
 };
 const FLOOR_REM = 0.68;
@@ -87,7 +86,6 @@ test("Corner badge and Overlay control font-sizes stay within the legibility flo
       num: "#corner-badge .num",
       name: "#corner-badge .name",
       title: "#badge-title",
-      unmute: "#unmute",
       goLive: "#go-live",
     };
 
@@ -128,7 +126,7 @@ test("Corner badge and Overlay control font-sizes stay within the legibility flo
 
 test("Overlay controls never shrink below the 44px touch-target floor, on a phone or desktop", async () => {
   await withMobileAndDesktop(async ({ mobile, desktop }) => {
-    for (const selector of ["#unmute", "#go-live"]) {
+    for (const selector of ["#go-live"]) {
       for (const { page, label } of [
         { page: mobile.page, label: "375px" },
         { page: desktop.page, label: "desktop width" },

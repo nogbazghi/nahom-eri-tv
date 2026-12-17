@@ -1,7 +1,7 @@
 // The Android TV Player screen (ticket #189, part of spec #187): a
 // dedicated, full-screen embedded YouTube IFrame player with the same
-// corner badge, Go to Live, unmute, and player-stall fallback behavior as
-// the phone/web guide/player — just living on its own screen rather than
+// corner badge, Go to Live, and player-stall fallback behavior as the
+// phone/web guide/player — just living on its own screen rather than
 // beneath an overlay guide. A new module, not a refactor of app.js (spec
 // #187's "new modules, not a refactor" decision): it imports the same
 // shared pure modules app.js already depends on (schedule.js,
@@ -65,7 +65,6 @@ const playerWrap = document.getElementById("player-wrap");
 const badgeNum = document.getElementById("badge-num");
 const badgeName = document.getElementById("badge-name");
 const badgeTitle = document.getElementById("badge-title");
-const unmuteButton = document.getElementById("unmute");
 const goLiveButton = document.getElementById("go-live");
 const playerStallFallback = document.getElementById("player-stall-fallback");
 const playerStallMessageEl = document.getElementById("player-stall-message");
@@ -231,7 +230,6 @@ function onPlayerReady() {
     clearTimeout(playerStallTimeoutId);
     playerStallTimeoutId = null;
   }
-  player.mute();
   playerReady = true;
   attemptTune();
 }
@@ -277,23 +275,10 @@ function onPlayerError() {
   advanceToNext();
 }
 
-function toggleMute() {
-  if (!player) return;
-  if (player.isMuted()) {
-    player.unMute();
-    unmuteButton.textContent = t("tapToMuteLabel");
-  } else {
-    player.mute();
-    unmuteButton.textContent = t("tapToUnmuteLabel");
-  }
-}
-
 // Re-renders every piece of chrome text this module owns, in the
 // newly-active language — same role as app.js's refreshChromeLanguage(),
 // minus the guide-toggle/toolbar text this screen doesn't have.
 function refreshChromeLanguage() {
-  unmuteButton.textContent =
-    player && !player.isMuted() ? t("tapToMuteLabel") : t("tapToUnmuteLabel");
   goLiveButton.textContent = t("goLiveLabel");
   if (lineupEmpty) showEmptyState();
   if (playerStalled) renderPlayerStallFallback();
@@ -303,28 +288,21 @@ function refreshChromeLanguage() {
 onLanguageChange(refreshChromeLanguage);
 refreshChromeLanguage();
 
-unmuteButton.addEventListener("click", toggleMute);
 goLiveButton.addEventListener("click", goLive);
 
-// Same "m"/"l" keyboard shortcuts as app.js — real TV remotes have no
-// direct equivalent for these (same situation already true of today's
-// androidtv.html, which reused app.js verbatim), kept for parity rather
-// than dropped silently. Escape is this screen's Back — the same key the
-// native Android Back-button bridge dispatches as a synthetic keydown
-// (ticket #183; updating that bridge to target this screen instead of the
-// old #guide-panel is ticket #191, not this one) — returning to the Home
-// screen ticket #190 added, mirroring app.js's own Escape-closes-guide
-// convention. No arrow-key handling here: this screen has nothing to move
-// focus through.
+// Same "l" keyboard shortcut as app.js — real TV remotes have no direct
+// equivalent for it (same situation already true of today's androidtv.html,
+// which reused app.js verbatim), kept for parity rather than dropped
+// silently. Escape is this screen's Back — the same key the native Android
+// Back-button bridge dispatches as a synthetic keydown (ticket #183;
+// updating that bridge to target this screen instead of the old
+// #guide-panel is ticket #191, not this one) — returning to the Home screen
+// ticket #190 added, mirroring app.js's own Escape-closes-guide convention.
+// No arrow-key handling here: this screen has nothing to move focus through.
 document.addEventListener("keydown", (event) => {
   if (playerScreenEl.hidden) return; // the Home screen owns input while it's showing
 
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-
-  if (key === "m") {
-    toggleMute();
-    return;
-  }
 
   if (key === "l") {
     goLive();
@@ -345,7 +323,6 @@ function constructPlayer() {
     width: "100%",
     playerVars: {
       autoplay: 1,
-      mute: 1,
       controls: 1,
       playsinline: 1,
     },

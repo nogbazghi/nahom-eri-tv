@@ -2,8 +2,8 @@
 // reads/writes the persisted language choice, applies it to static markup,
 // updates <html lang>, reflects the active language on the header language
 // switch's aria-checked state, and lets app.js (which owns dynamic chrome
-// text like the guide-toggle/unmute button/guide cells) re-render whenever
-// the language changes. Kept separate from app.js and from i18n.js itself —
+// text like the guide-toggle/guide cells) re-render whenever the language
+// changes. Kept separate from app.js and from i18n.js itself —
 // all the side-effecting (localStorage/DOM) code lives here, so the
 // decision logic stays pure and unit-testable. Untested glue, same role as
 // ios-install-hint-ui.js/nav.js — verified by running the app (ticket #31's
@@ -58,8 +58,8 @@ export function getCurrentLanguage() {
 
 // Lets other modules (app.js) re-render whatever chrome text they own
 // whenever the active language changes, including state-dependent text
-// (e.g. the guide-toggle/unmute button's current open/closed, muted state)
-// that static data-i18n tagging alone can't express.
+// (e.g. the guide-toggle's current open/closed state) that static
+// data-i18n tagging alone can't express.
 export function onLanguageChange(callback) {
   languageChangeListeners.push(callback);
 }

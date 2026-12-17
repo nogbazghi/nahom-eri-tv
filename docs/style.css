@@ -75,7 +75,7 @@
    Tigrinya chrome text falls through to these via the --font-* stacks
    below — standard per-glyph CSS font fallback, no per-element overrides
    needed. Weights cover every in-scope chrome element: 400 (body text —
-   #unmute, .schedule-message, .install-hint p, .site-nav), 600 (.btn-guide),
+   #go-live, .schedule-message, .install-hint p, .site-nav), 600 (.btn-guide),
    and 700 (the install hint's <strong> — without this cut, Ge'ez glyphs in
    <strong> would fall back to the browser's synthetic/faux-bold). */
 @font-face {
@@ -349,10 +349,10 @@ main {
 }
 
 /* Ticket #172 (part of spec #169) — a full takeover of #player-wrap, not an
-   overlay control: #unmute/#go-live below assume a video *is* playing
-   underneath them, which is exactly what isn't true here. z-index above
-   both of those (and #corner-badge) since there's nothing meaningful left
-   to see behind a player that never came up at all. */
+   overlay control: #go-live below assumes a video *is* playing underneath
+   it, which is exactly what isn't true here. z-index above that (and
+   #corner-badge) since there's nothing meaningful left to see behind a
+   player that never came up at all. */
 .player-stall-fallback {
   position: absolute;
   inset: 0;
@@ -402,12 +402,10 @@ main {
   align-items: center;
 }
 
-/* #go-live mirrors #unmute's pill style, bottom-left instead of
-   bottom-right (ticket #55, part of #46). #go-live is disabled via the
-   native `disabled` attribute (not hidden) when the current channel has
-   nothing scheduled — isChannelAvailable() is the single source of truth
-   app.js checks before enabling it. */
-#unmute,
+/* #go-live is a pill control, bottom-left (ticket #55, part of #46).
+   #go-live is disabled via the native `disabled` attribute (not hidden)
+   when the current channel has nothing scheduled — isChannelAvailable() is
+   the single source of truth app.js checks before enabling it. */
 #go-live {
   position: absolute;
   bottom: 0.8rem;
@@ -421,13 +419,6 @@ main {
   font-size: clamp(var(--overlay-floor), calc(var(--overlay-floor) + (0.17rem * var(--overlay-mobile-scale))), 0.85rem);
   padding: clamp(0.3rem, calc(0.3rem + (0.2rem * var(--overlay-mobile-scale))), 0.5rem)
     clamp(0.65rem, calc(0.65rem + (0.35rem * var(--overlay-mobile-scale))), 1rem);
-}
-
-#unmute {
-  right: 0.8rem;
-}
-
-#go-live {
   left: 0.8rem;
 }
 
@@ -621,7 +612,6 @@ main {
    case to exclude. */
 .guide-row:focus-visible,
 #guide-toggle:focus-visible,
-#unmute:focus-visible,
 #go-live:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
