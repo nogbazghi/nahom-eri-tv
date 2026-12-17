@@ -87,6 +87,7 @@ const guideNav = createListNav({
 });
 
 const playerWrap = document.getElementById("player-wrap");
+const cornerBadge = document.getElementById("corner-badge");
 const badgeNum = document.getElementById("badge-num");
 const badgeName = document.getElementById("badge-name");
 const badgeTitle = document.getElementById("badge-title");
@@ -227,6 +228,39 @@ function setBadge({ num, name, title }) {
   badgeName.textContent = name;
   badgeTitle.textContent = title;
   toolbarChan.textContent = name;
+  revealBadge();
+  armBadgeAutoHideTimer();
+}
+
+// Ticket #213 (part of spec #211): auto-hides the Corner badge after
+// BADGE_AUTO_HIDE_MS of uninterrupted PLAYING, reappearing on any User
+// gesture (see AUTOPLAY_GESTURE_EVENTS below, which this reuses), on pause,
+// on resume, or on a new video/channel (via setBadge() above). One timer per
+// player instance — armBadgeAutoHideTimer() always clears whatever's already
+// running first, so repeated triggers restart the countdown instead of
+// compounding it.
+const BADGE_AUTO_HIDE_MS = 4000;
+let badgeAutoHideTimeoutId = null;
+
+function hideBadge() {
+  cornerBadge.classList.add("is-hidden");
+}
+
+function revealBadge() {
+  cornerBadge.classList.remove("is-hidden");
+}
+
+function armBadgeAutoHideTimer() {
+  clearTimeout(badgeAutoHideTimeoutId);
+  badgeAutoHideTimeoutId = setTimeout(hideBadge, BADGE_AUTO_HIDE_MS);
+}
+
+// Cleared outright (not just left to fire later) whenever the player is
+// PAUSED — per spec, the badge stays visible for the paused state's entire
+// duration, with no countdown running underneath it.
+function clearBadgeAutoHideTimer() {
+  clearTimeout(badgeAutoHideTimeoutId);
+  badgeAutoHideTimeoutId = null;
 }
 
 function updateBadge(video, channelName) {
@@ -722,8 +756,12 @@ function onPlayerStateChange(event) {
   // of one video in the lineup.
   if (event.data === YT.PlayerState.PLAYING) {
     notePlaybackPlaying();
+    revealBadge();
+    armBadgeAutoHideTimer();
   } else if (event.data === YT.PlayerState.PAUSED) {
     notePlaybackInterrupted();
+    revealBadge();
+    clearBadgeAutoHideTimer();
   }
 
   if (event.data === YT.PlayerState.ENDED) {
@@ -885,6 +923,25 @@ function nudgePlaybackOnGesture() {
 
 AUTOPLAY_GESTURE_EVENTS.forEach((type) =>
   document.addEventListener(type, nudgePlaybackOnGesture)
+);
+
+// Ticket #213 (part of spec #211): reuses the exact same User gesture
+// vocabulary as the autoplay-unlock listener just above (see GLOSSARY.md),
+// but as its own independent listener that's never removed — the
+// autoplay-unlock one disarms itself after its first successful nudge,
+// while this one needs to keep firing for the life of the page. Reveals the
+// badge unconditionally (a no-op while PAUSED, since it's already visible
+// then); only restarts the idle countdown if the player is actually
+// PLAYING right now, matching the state-hook rule in #211.
+function revealBadgeOnGesture() {
+  revealBadge();
+  if (player && player.getPlayerState() === YT.PlayerState.PLAYING) {
+    armBadgeAutoHideTimer();
+  }
+}
+
+AUTOPLAY_GESTURE_EVENTS.forEach((type) =>
+  document.addEventListener(type, revealBadgeOnGesture)
 );
 
 // Auto-recovery: when connectivity returns, reload the schedule with no

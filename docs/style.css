@@ -439,6 +439,16 @@ main {
   padding: clamp(0.35rem, calc(0.35rem + (0.15rem * var(--overlay-mobile-scale))), 0.5rem)
     clamp(0.55rem, calc(0.55rem + (0.25rem * var(--overlay-mobile-scale))), 0.8rem);
   pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.2s ease;
+}
+
+/* Ticket #213 (part of spec #211): auto-hide toggles this class on the
+   existing element (app.js's hideBadge()/revealBadge()) rather than
+   removing it from the DOM, so #corner-badge's own pointer-events: none
+   above is unaffected either way. */
+#corner-badge.is-hidden {
+  opacity: 0;
 }
 
 #corner-badge .badge-top {
