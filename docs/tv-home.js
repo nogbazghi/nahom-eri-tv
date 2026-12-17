@@ -207,6 +207,11 @@ function wirePreview(tile, mediaEl, getPreviewTarget) {
 // app.js's own guide rows use; a plain mouse click bypasses gridNav entirely
 // and calls openPlayerScreen() directly, since gridNav's own focusedIndex
 // only tracks keyboard/D-pad focus, not wherever a mouse happens to click).
+// longPressTimer/longPressFired are shared across both paths rather than
+// kept separate per modality — a genuinely simultaneous keydown-and-mousedown
+// on the same tile (a remote and a pointer both held at once) would have
+// them stomp each other, but that's accepted as out of scope here, unlike
+// every other race this function does guard against above.
 function wireActivation(tile) {
   let longPressTimer = null;
   let longPressFired = false;
