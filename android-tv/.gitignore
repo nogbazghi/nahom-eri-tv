@@ -13,3 +13,9 @@
 *.apk
 *.keystore
 *.jks
+*.aab
+
+# Local, per-machine signing material and wizard state — never committed
+# (ticket #199 / setup-and-verify.sh Stage 1).
+keystore.properties
+.wizard-state.env
