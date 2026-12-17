@@ -341,7 +341,7 @@ _check() {
 }
 _check "App installs and launches via sideload (adb install + am start, or launcher icon)"
 _check "D-pad focus/navigation moves between Channel/Live event rows (nav.js, unmodified)"
-_check "Back button closes the guide panel first, then exits on a second press (#183)"
+_check "Back button returns from the Player screen to Home (first press), then exits on a second press from Home (#191, supersedes the old guide-panel behavior from #183)"
 _check "Favorites: marking/unmarking works and the Favorites section updates"
 _check "Live event rows appear/disappear and tune correctly"
 _check "Language toggle switches chrome text and persists"
@@ -356,15 +356,25 @@ else
 fi
 
 OBS_FILE="android-tv/device-observations.md"
+# This file accumulates a dated section per hand-verification pass (see its
+# own history — tickets #191/#196/#202/#199 each appended one) rather than
+# being regenerated from scratch each run: every prior session's real-device
+# findings are worth more than this run's alone, and a `>` overwrite here
+# once silently destroyed months of them. `>>` always appends; a brand-new
+# file still gets the one-time top-level header first.
+if [[ ! -s "$OBS_FILE" ]]; then
+  printf '# Android TV device/emulator observations\n\n' >> "$OBS_FILE"
+fi
 {
-  printf '# Android TV device/emulator observations\n\n'
+  printf '## Hand-verification — %s\n\n' "$(date +%Y-%m-%d)"
   printf 'Recorded: %s\n' "$(date +%Y-%m-%d)"
   printf 'Package id: %s\n' "$PACKAGE_ID"
   printf 'Tested on real hardware: %s\n\n' "$REAL_HARDWARE"
-  printf '## Feature-parity checklist\n\n'
+  printf '### Feature-parity checklist\n\n'
   for line in "${CHECKLIST_RESULTS[@]}"; do printf '%s\n' "$line"; done
-} > "$OBS_FILE"
-printf '  %s✓ wrote%s %s\n' "$GREEN" "$RESET" "$OBS_FILE"
+  printf '\n'
+} >> "$OBS_FILE"
+printf '  %s✓ appended to%s %s\n' "$GREEN" "$RESET" "$OBS_FILE"
 note "Commit this file — it's the acceptance-criteria record of what was actually"
 note "observed, not a guess. See android-tv/README.md's hand-verification section"
 note "for the state of this before anyone has actually run this wizard."
