@@ -25,8 +25,12 @@ A player control that jumps back to "what's happening right now" and resumes pla
 _Avoid_: Live button (ambiguous with a stream's live edge)
 
 **Corner badge**:
-The channel-identity block pinned to the player's top-left corner — channel number, channel name, and the current video's title — layered on top of the video itself.
+The channel-identity block pinned to the player's top-left corner — channel number, channel name, and the current video's title — layered on top of the video itself. On phone/web and TV platforms (not the Cast receiver, which has none), it auto-hides after a few seconds of uninterrupted playback and reappears on a User gesture, on pause (staying visible for the whole paused duration), on resume, or when a new video/channel is tuned.
 _Avoid_: Channel badge (ambiguous — doesn't convey its fixed corner position over the video)
+
+**User gesture**:
+The shared `click`/`touchstart`/`keydown` event vocabulary treated as "the viewer did something" — document-wide, not scoped to any one element. Originally defined for the silent autoplay-unlock listener (ADR-0018), and reused as-is by the Corner badge's auto-hide/reveal behavior, so there's one interaction concept in the codebase rather than two overlapping ones. `keydown` alone already covers TV remote D-pad presses, since those dispatch as synthetic `keydown` events.
+_Avoid_: User interaction (too broad — includes things like mouse movement, which deliberately does NOT count)
 
 **Overlay control**:
 Collective term for the tappable pill buttons drawn on top of the player: the unmute pill and the Go to Live control. Distinguished from the Corner badge, which is informational rather than tappable.
