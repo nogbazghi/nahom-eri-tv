@@ -325,6 +325,202 @@ test(`${ENTRY_PAGE} shows a muted preview clip on focus, replacing the thumbnail
   }
 });
 
+// Ticket #221 (part of spec #220, ADR-0026): a long-press on a focused tile
+// toggles its favorite status instead of opening the Player screen; a short
+// press keeps opening it exactly as before.
+test(`${ENTRY_PAGE} long-press on a tile toggles its favorited state instead of opening the Player screen; short-press still opens it`, async () => {
+  const page = await browser.newPage();
+  try {
+    await gotoEntryPage(page);
+
+    await page.keyboard.press("ArrowRight"); // focus the first tile
+    const channel = await focusedChannel(page);
+    assert.notEqual(channel, null, "test setup invalid: expected a tile to be focused");
+    const tileSelector = `.tv-tile[data-channel="${channel}"]`;
+
+    const before = await page.$eval(tileSelector, (el) => el.getAttribute("aria-label"));
+
+    await page.keyboard.down("Enter");
+    await page.waitForTimeout(700); // past the ~600ms long-press threshold
+    await page.keyboard.up("Enter");
+
+    const homeHiddenAfterLongPress = await page.evaluate(
+      () => document.getElementById("tv-home-screen").hidden,
+    );
+    assert.equal(homeHiddenAfterLongPress, false, "expected a long-press to NOT open the Player screen");
+
+    const afterLongPress = await page.$eval(tileSelector, (el) => el.getAttribute("aria-label"));
+    assert.notEqual(afterLongPress, before, "expected the long-press to change the tile's aria-label");
+
+    // Short press (quick down+up) on the same now-focused tile still opens
+    // the Player screen, unchanged.
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await page.waitForFunction(() => document.getElementById("tv-player-screen").hidden === false, null, {
+      timeout: 2000,
+    });
+  } finally {
+    await page.close();
+  }
+});
+
+test(`${ENTRY_PAGE} holding a long-press well past the threshold toggles the favorite exactly once`, async () => {
+  const page = await browser.newPage();
+  try {
+    await gotoEntryPage(page);
+
+    await page.keyboard.press("ArrowRight");
+    const channel = await focusedChannel(page);
+    assert.notEqual(channel, null, "test setup invalid: expected a tile to be focused");
+    const tileSelector = `.tv-tile[data-channel="${channel}"]`;
+    const before = await page.$eval(tileSelector, (el) => el.getAttribute("aria-label"));
+
+    await page.keyboard.down("Enter");
+    await page.waitForTimeout(1500); // well past the ~600ms threshold, not just past it
+    await page.keyboard.up("Enter");
+
+    const after = await page.$eval(tileSelector, (el) => el.getAttribute("aria-label"));
+    assert.notEqual(after, before, "expected exactly one toggle, not zero");
+
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("eriTvFavorites") ?? "[]"));
+    assert.equal(
+      stored.filter((name) => name === channel).length,
+      1,
+      "expected the channel to appear exactly once in storage, not toggled back off by a second firing",
+    );
+  } finally {
+    await page.close();
+  }
+});
+
+test(`${ENTRY_PAGE} a long-press adds the tile to the Favorites section and keeps D-pad focus on it`, async () => {
+  const page = await browser.newPage();
+  try {
+    await gotoEntryPage(page);
+
+    // No pre-existing favorites — the Favorites section shouldn't exist yet.
+    const headingsBefore = await page.evaluate(() =>
+      Array.from(document.querySelectorAll(".tv-group-heading")).map((el) => el.textContent),
+    );
+    assert.ok(!headingsBefore.includes("Favorites"), "test setup invalid: expected no Favorites section yet");
+
+    await page.keyboard.press("ArrowRight");
+    const channel = await focusedChannel(page);
+    assert.notEqual(channel, null, "test setup invalid: expected a tile to be focused");
+
+    await page.keyboard.down("Enter");
+    await page.waitForTimeout(700);
+    await page.keyboard.up("Enter");
+
+    await page.waitForFunction(
+      () => Array.from(document.querySelectorAll(".tv-group-heading")).some((el) => el.textContent === "Favorites"),
+      null,
+      { timeout: 2000 },
+    );
+
+    const favoritesGroupChannels = await page.evaluate(() => {
+      const heading = Array.from(document.querySelectorAll(".tv-group-heading")).find(
+        (el) => el.textContent === "Favorites",
+      );
+      return Array.from(heading.closest(".tv-group").querySelectorAll(".tv-tile")).map((t) => t.dataset.channel);
+    });
+    assert.ok(favoritesGroupChannels.includes(channel), "expected the toggled channel in the new Favorites section");
+
+    const refocusedChannel = await focusedChannel(page);
+    assert.equal(refocusedChannel, channel, "expected D-pad focus to stay on the toggled channel's tile after the re-render");
+
+    // The stable full-list copy, not the Favorites-section one that can
+    // vanish on a later un-favorite — same reasoning app.js's own
+    // onFavoriteToggled() already established.
+    const refocusedInFavorites = await page.evaluate(
+      () => document.activeElement.closest(".tv-group--favorites") !== null,
+    );
+    assert.equal(refocusedInFavorites, false, "expected focus on the full-list copy, not the Favorites-section one");
+  } finally {
+    await page.close();
+  }
+});
+
+test(`${ENTRY_PAGE} a long-press on a Live event tile is a no-op`, async () => {
+  const page = await browser.newPage();
+  try {
+    // Same synthetic always-visible Live event fixture as the group-order
+    // test above, so this one is deterministic regardless of when it runs.
+    await page.route(`${baseUrl}/data/videos.json`, async (route) => {
+      const response = await route.fetch();
+      const data = await response.json();
+      data.liveEvents = [
+        {
+          id: "live-event-fixture",
+          displayName: "Fixture Live Event",
+          title: "Fixture Live Event",
+          scheduledStart: new Date().toISOString(),
+        },
+      ];
+      await route.fulfill({ response, json: data });
+    });
+    await gotoEntryPage(page);
+    await page.waitForFunction(() => document.querySelectorAll(".tv-group-heading").length >= 1, null, {
+      timeout: 2000,
+    });
+
+    // renderHome()'s own initial focusWhere() already lands on index 0 (the
+    // Live events group renders first) the moment the page loads, before any
+    // key is pressed — no ArrowRight needed to get there.
+    const focusedIsLiveEvent = await page.evaluate(
+      () => document.activeElement?.closest(".tv-tile") !== null && document.activeElement?.dataset?.channel === undefined,
+    );
+    assert.ok(focusedIsLiveEvent, "test setup invalid: expected the Live event tile already focused on initial load");
+
+    const storedBefore = await page.evaluate(() => localStorage.getItem("eriTvFavorites"));
+
+    await page.keyboard.down("Enter");
+    await page.waitForTimeout(700);
+    await page.keyboard.up("Enter");
+
+    const storedAfter = await page.evaluate(() => localStorage.getItem("eriTvFavorites"));
+    assert.equal(storedAfter, storedBefore, "expected a long-press on a Live event tile to change nothing in storage");
+
+    const homeHidden = await page.evaluate(() => document.getElementById("tv-home-screen").hidden);
+    assert.equal(homeHidden, false, "expected the Home screen to still be showing (no Player screen opened either)");
+  } finally {
+    await page.close();
+  }
+});
+
+test(`${ENTRY_PAGE} a mouse long-press (mousedown/mouseup) toggles the favorite the same way; a short click still opens the Player screen`, async () => {
+  const page = await browser.newPage();
+  try {
+    await gotoEntryPage(page);
+
+    const tile = page.locator(".tv-tile[data-channel]").first();
+    const channel = await tile.evaluate((el) => el.dataset.channel);
+    const before = await tile.evaluate((el) => el.getAttribute("aria-label"));
+
+    await tile.hover();
+    await page.mouse.down();
+    await page.waitForTimeout(700);
+    await page.mouse.up();
+
+    const homeHiddenAfterLongPress = await page.evaluate(
+      () => document.getElementById("tv-home-screen").hidden,
+    );
+    assert.equal(homeHiddenAfterLongPress, false, "expected a mouse long-press to NOT open the Player screen");
+
+    const afterLongPress = await page.$eval(`.tv-tile[data-channel="${channel}"]`, (el) => el.getAttribute("aria-label"));
+    assert.notEqual(afterLongPress, before, "expected the mouse long-press to change the tile's aria-label");
+
+    // A short, normal click on the same (now re-rendered) tile still opens
+    // the Player screen, unchanged.
+    await page.locator(`.tv-tile[data-channel="${channel}"]`).first().click();
+    await page.waitForFunction(() => document.getElementById("tv-player-screen").hidden === false, null, {
+      timeout: 2000,
+    });
+  } finally {
+    await page.close();
+  }
+});
+
 test(`${ENTRY_PAGE} opens the Player screen tuned to the selected channel, and Escape returns to Home`, async () => {
   const page = await browser.newPage();
   try {

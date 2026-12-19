@@ -229,6 +229,28 @@ body {
   width: 100%;
   height: 100%;
   border: 0;
+  /* Purely decorative (tabIndex=-1, muted/autoplay, no controls) — without
+     this, once it's inserted over a tile a viewer is still pressing (ticket
+     #221's long-press can easily outlast the preview's own debounce, which
+     happens to be the same ~600ms), it silently swallows the mouseup/click
+     meant for the tile button beneath it. */
+  pointer-events: none;
+}
+
+/* Ticket #221/ADR-0026: shows every available tile's current favorited
+   state — reuses the same glyphs favorites-ui.js's phone/web toggle button
+   already uses (★ filled / ☆ outline), just as a fixed overlay rather than
+   a separate control, since marking one here is a long-press gesture on
+   the tile itself, not a second focusable element. */
+.tv-tile-favorite-badge {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  font-size: 1.3rem;
+  line-height: 1;
+  color: var(--accent);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
 }
 
 .tv-tile-meta {

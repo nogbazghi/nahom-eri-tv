@@ -24,6 +24,12 @@ export const strings = {
   addToFavoritesAriaLabel: "Add to Favorites",
   removeFromFavoritesAriaLabel: "Remove from Favorites",
 
+  // Android TV Home screen's own favorite-toggle (docs/tv-home.js, ticket
+  // #221/ADR-0026) — a long-press on the tile itself, not a separate
+  // control, so its accessible name states current state rather than
+  // naming an action the way the two keys above do.
+  favoritedStateAriaLabel: "Favorited",
+
   // Favorites section heading (docs/app.js buildFavoritesSection()), ticket
   // #93, part of #89. Reused as the Android TV Home screen's Favorites tile
   // group heading (docs/tv-home.js, ticket #190).
