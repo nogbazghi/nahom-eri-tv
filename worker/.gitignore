@@ -1,2 +1,6 @@
 # wrangler's local dev/deploy cache — never commit
 .wrangler/
+
+# setup-feedback-infra.sh wizard state (holds the Resend API key) — never
+# committed, mirroring android-tv/.gitignore's own .wizard-state.env entry.
+.wizard-state.env
