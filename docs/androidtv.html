@@ -41,6 +41,19 @@
       <span class="lang-switch-label" data-lang="en">English</span>
       <span class="lang-switch-label" data-lang="ti">ትግርኛ</span>
     </button>
+    <!-- Ticket #228 (part of spec #224): the Voice note control — its own
+         one-item navigable region (docs/tv-home.js's voiceNoteNav,
+         ADR-0024's createListNav pattern), reached via the language
+         switch's own region rather than folded into the tile grid's flat
+         list. Pressing it starts recording; pressing it again stops and
+         immediately submits (docs/tv-voice-note-ui.js) — no playback/review
+         step, no confirmation dialog. data-state ("idle"/"recording") drives
+         this control's own tv.css styling. -->
+    <button id="tv-voice-note-control" type="button" class="tv-voice-note-control" data-state="idle" aria-pressed="false">
+      <span class="tv-voice-note-control-icon" aria-hidden="true">🎤</span>
+      <span id="tv-voice-note-control-label" class="tv-voice-note-control-label"></span>
+    </button>
+    <div id="tv-voice-note-status" class="tv-voice-note-status" role="status" aria-live="polite" hidden></div>
     <div id="tv-home-grid"></div>
     <div id="tv-home-message" class="schedule-message" role="status" hidden></div>
   </div>
