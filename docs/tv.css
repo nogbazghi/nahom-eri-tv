@@ -166,11 +166,11 @@ body {
   outline-offset: 3px;
 }
 
-/* Ticket #228 (part of spec #224): the Voice note feedback control, pinned
-   to the opposite top corner from .tv-lang-toggle above and reachable the
-   same way — this screen's own second (really third, chained above the
+/* Ticket #228 (part of spec #224): the Voice note control, pinned to the
+   opposite top corner from .tv-lang-toggle above and reachable the same
+   way — this screen's own second (really third, chained above the
    language switch) one-item nav region, not a tile-grid item. */
-.tv-feedback-control {
+.tv-voice-note-control {
   position: fixed;
   top: 2rem;
   left: 3rem;
@@ -188,7 +188,7 @@ body {
   cursor: pointer;
 }
 
-.tv-feedback-control-icon {
+.tv-voice-note-control-icon {
   font-size: 1.1rem;
   line-height: 1;
 }
@@ -196,18 +196,18 @@ body {
 /* Recording state: the same accent color this screen's favorite badge
    already uses (tv-tile-favorite-badge), so "something is actively
    happening" reads consistently across this screen's own controls. */
-.tv-feedback-control[data-state="recording"] {
+.tv-voice-note-control[data-state="recording"] {
   background: var(--accent);
   color: var(--bg);
   border-color: var(--accent);
 }
 
-.tv-feedback-control:focus-visible {
+.tv-voice-note-control:focus-visible {
   outline: 3px solid var(--fg);
   outline-offset: 3px;
 }
 
-.tv-feedback-status {
+.tv-voice-note-status {
   position: fixed;
   top: 5.25rem;
   left: 3rem;
@@ -221,7 +221,7 @@ body {
   line-height: 1.4;
 }
 
-.tv-feedback-status[hidden] {
+.tv-voice-note-status[hidden] {
   display: none;
 }
 

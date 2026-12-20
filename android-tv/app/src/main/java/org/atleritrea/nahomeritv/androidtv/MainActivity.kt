@@ -138,7 +138,7 @@ class MainActivity : ComponentActivity() {
         //
         // Ticket #228 (part of spec #224) adds the one override this app
         // has ever needed: RESOURCE_AUDIO_CAPTURE (the Home screen's Voice
-        // note control's own getUserMedia() call, docs/tv-feedback-ui.js)
+        // note control's own getUserMedia() call, docs/tv-voice-note-ui.js)
         // now gets a real grant/deny decision instead of that same default
         // deny, via [handleAudioPermissionRequest] below. Every other
         // resource type (there are none others this app currently requests,
@@ -159,7 +159,7 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Ticket #228 (part of spec #224): grants the WebView's own
-     * `getUserMedia({ audio: true })` call (docs/tv-feedback-ui.js's Voice
+     * `getUserMedia({ audio: true })` call (docs/tv-voice-note-ui.js's Voice
      * note recording) real microphone access — never a full native
      * `SpeechRecognizer`/`RecognitionListener` integration, since no
      * transcription is attempted (spec #224's own Implementation Decisions);
@@ -177,7 +177,7 @@ class MainActivity : ComponentActivity() {
      * [playerAwareBackCallback] above) is needed to tell the page a denial
      * happened: denying `request` here makes Chromium reject the page's own
      * `getUserMedia()` Promise with `NotAllowedError`, exactly like any other
-     * browser — docs/tv-feedback-ui.js already catches that rejection itself
+     * browser — docs/tv-voice-note-ui.js already catches that rejection itself
      * and shows ticket #228's own "feedback needs microphone access" message.
      * That rejection *is* the native-to-JS signal this ticket calls for,
      * just carried over the standard Web Permissions/`getUserMedia` API's

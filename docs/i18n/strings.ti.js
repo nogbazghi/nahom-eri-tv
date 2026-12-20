@@ -140,8 +140,8 @@ export const strings = {
   feedbackErrorMessage:
     "ርእይቶኹም ኣብ ምልኣኽ ጸገም ኣጋጢሙ። ግንኙነትካ ረጋግጽ እሞ ደጊምካ ፈትን።",
 
-  // Android TV Home screen's Voice note feedback control (docs/tv-home.js +
-  // docs/tv-feedback-ui.js, ticket #228). Prefixed "voiceNote" rather than
+  // Android TV Home screen's Voice note control (docs/tv-home.js +
+  // docs/tv-voice-note-ui.js, ticket #228). Prefixed "voiceNote" rather than
   // reusing "feedback*" (see strings.en.js's own comment on this same
   // merge-time key collision). Best-effort draft — see the reviewer note at
   // the top of this file; please review before merge.

@@ -665,12 +665,12 @@ test(`${ENTRY_PAGE} ArrowUp from the top tile row reaches the language switch; A
   }
 });
 
-// Ticket #228 (part of spec #224): the Voice note feedback control is a
-// third navigable region, chained one further ArrowUp above the language
-// switch (see tv-home.js's own ARROW_HANDLERS comment) — this only covers
-// D-pad reachability/focus, not real microphone recording, which Playwright
-// has no seam for (hand-verified instead, see android-tv/device-observations.md).
-test(`${ENTRY_PAGE} ArrowUp from the language switch reaches the feedback control; ArrowDown returns to the switch; Left/Right there are no-ops`, async () => {
+// Ticket #228 (part of spec #224): the Voice note control is a third
+// navigable region, chained one further ArrowUp above the language switch
+// (see tv-home.js's own ARROW_HANDLERS comment) — this only covers D-pad
+// reachability/focus, not real microphone recording, which Playwright has no
+// seam for (hand-verified instead, see android-tv/device-observations.md).
+test(`${ENTRY_PAGE} ArrowUp from the language switch reaches the Voice note control; ArrowDown returns to the switch; Left/Right there are no-ops`, async () => {
   const page = await browser.newPage();
   try {
     await gotoEntryPage(page);
@@ -682,19 +682,19 @@ test(`${ENTRY_PAGE} ArrowUp from the language switch reaches the feedback contro
 
     await page.keyboard.press("ArrowUp");
     focusedId = await page.evaluate(() => document.activeElement?.id ?? null);
-    assert.equal(focusedId, "tv-feedback-control", "expected ArrowUp from the language switch to reach the feedback control");
+    assert.equal(focusedId, "tv-voice-note-control", "expected ArrowUp from the language switch to reach the Voice note control");
 
     await page.keyboard.press("ArrowLeft");
     focusedId = await page.evaluate(() => document.activeElement?.id ?? null);
-    assert.equal(focusedId, "tv-feedback-control", "expected ArrowLeft on the feedback control to be a no-op");
+    assert.equal(focusedId, "tv-voice-note-control", "expected ArrowLeft on the Voice note control to be a no-op");
 
     await page.keyboard.press("ArrowRight");
     focusedId = await page.evaluate(() => document.activeElement?.id ?? null);
-    assert.equal(focusedId, "tv-feedback-control", "expected ArrowRight on the feedback control to be a no-op");
+    assert.equal(focusedId, "tv-voice-note-control", "expected ArrowRight on the Voice note control to be a no-op");
 
     await page.keyboard.press("ArrowDown");
     focusedId = await page.evaluate(() => document.activeElement?.id ?? null);
-    assert.equal(focusedId, "lang-toggle", "expected ArrowDown from the feedback control to return to the language switch");
+    assert.equal(focusedId, "lang-toggle", "expected ArrowDown from the Voice note control to return to the language switch");
   } finally {
     await page.close();
   }

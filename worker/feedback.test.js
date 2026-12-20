@@ -257,6 +257,18 @@ test("contentTypeToExtension: maps known audio MIME types, falls back for unknow
   assert.equal(contentTypeToExtension(null), "bin");
 });
 
+// Regression guardrail (code review caught this on the integration branch):
+// a real Content-Type header from the one actual caller — the browser's own
+// MediaRecorder default on Android TV — carries codec parameters
+// (e.g. "audio/webm;codecs=opus"), not the bare MIME type. Matching the
+// full string verbatim meant every real submission fell through to ".bin".
+test("contentTypeToExtension: strips codec parameters before matching", () => {
+  assert.equal(contentTypeToExtension("audio/webm;codecs=opus"), "webm");
+  assert.equal(contentTypeToExtension("audio/webm; codecs=opus"), "webm");
+  assert.equal(contentTypeToExtension("audio/ogg;codecs=opus"), "ogg");
+  assert.equal(contentTypeToExtension("AUDIO/WEBM;codecs=opus"), "webm");
+});
+
 test("buildAudioObjectKey: namespaces by sanitized platform and gives the submission its own file", () => {
   assert.equal(
     buildAudioObjectKey({ platform: "android-tv", id: "abc-123", contentType: "audio/webm" }),

@@ -151,8 +151,8 @@ export const strings = {
   feedbackErrorMessage:
     "Something went wrong sending your feedback. Check your connection and try again.",
 
-  // Android TV Home screen's Voice note feedback control (docs/tv-home.js +
-  // docs/tv-feedback-ui.js, ticket #228, part of spec #224) — its own
+  // Android TV Home screen's Voice note control (docs/tv-home.js +
+  // docs/tv-voice-note-ui.js, ticket #228, part of spec #224) — its own
   // one-item navigable region (ADR-0024's pattern), pressed once to start
   // recording and again to stop and immediately submit, capped at 60s, no
   // playback/review step. Prefixed "voiceNote" (rather than reusing

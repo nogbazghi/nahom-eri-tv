@@ -1,8 +1,8 @@
-// Wires tv-feedback.js's pure Voice note payload/cap logic up to the real
+// Wires tv-voice-note.js's pure Voice note payload/cap logic up to the real
 // browser APIs: getUserMedia/MediaRecorder, a real timer enforcing the
 // 60-second cap, and the actual fetch() POST to #225's Worker's audio
 // endpoint (ticket #228, part of spec #224). Kept separate from tv-home.js
-// and from tv-feedback.js itself — same split as favorites.js/favorites-ui.js
+// and from tv-voice-note.js itself — same split as favorites.js/favorites-ui.js
 // and viewership.js/viewership-ui.js: the decision logic stays pure and
 // unit-tested, all the side-effecting (microphone/network) code lives here.
 // Untested glue, same role as viewership-ui.js's own fetch()/timer calls and
@@ -22,9 +22,9 @@ import {
   CONTEXT,
   RECORDING_CAP_MS,
   hasReachedRecordingCap,
-  buildFeedbackPayload,
-  buildFeedbackAudioQueryString,
-} from "./tv-feedback.js";
+  buildVoiceNotePayload,
+  buildVoiceNoteQueryString,
+} from "./tv-voice-note.js";
 import { t } from "./i18n-ui.js";
 
 // The Worker from ticket #225 (see worker/README-feedback.md and
@@ -52,7 +52,7 @@ function labelForState(state) {
 // existing language-change hook) can re-apply the current state's label text
 // in the newly-active language, the same way it already refreshes every
 // other piece of this screen's own chrome text.
-export function refreshFeedbackControlLabel(controlEl, labelEl) {
+export function refreshVoiceNoteControlLabel(controlEl, labelEl) {
   labelEl.textContent = labelForState(controlEl.dataset.state || "idle");
 }
 
@@ -95,8 +95,8 @@ function stopStream(stream) {
 // resolves/rejects, so a viewer is free to start a new recording immediately
 // rather than waiting on the previous submission's own network round-trip.
 async function submitRecording(statusEl, blob) {
-  const payload = buildFeedbackPayload({ platform: PLATFORM, context: CONTEXT });
-  const query = buildFeedbackAudioQueryString(payload);
+  const payload = buildVoiceNotePayload({ platform: PLATFORM, context: CONTEXT });
+  const query = buildVoiceNoteQueryString(payload);
   try {
     await fetch(`${FEEDBACK_AUDIO_URL}?${query}`, {
       method: "POST",
@@ -113,14 +113,14 @@ async function submitRecording(statusEl, blob) {
   }
 }
 
-// Wires the Home screen's one feedback control (its own one-item
+// Wires the Home screen's one Voice note control (its own one-item
 // createListNav region in tv-home.js, ADR-0024's pattern) end to end: press
 // to start recording, press again to stop and immediately submit — no
 // playback/review step, no confirmation dialog (ticket #228's own
 // acceptance criteria). Called once at module load, same as i18n-ui.js's own
 // one-time wiring of #lang-toggle — this control is static markup, never
 // torn down/rebuilt the way a tile grid re-render is.
-export function wireFeedbackControl(controlEl, labelEl, statusEl) {
+export function wireVoiceNoteControl(controlEl, labelEl, statusEl) {
   let stream = null;
 
   async function startRecording() {
@@ -157,7 +157,7 @@ export function wireFeedbackControl(controlEl, labelEl, statusEl) {
     setControlState(controlEl, labelEl, "recording");
 
     // Automatic 60s cap (ticket #228) — re-checked via
-    // hasReachedRecordingCap() (tv-feedback.js's own pure decision) rather
+    // hasReachedRecordingCap() (tv-voice-note.js's own pure decision) rather
     // than assuming the elapsed time always equals RECORDING_CAP_MS exactly,
     // so a future change to how/when this timer actually fires only has to
     // agree with that one pure function, not be re-derived here too.

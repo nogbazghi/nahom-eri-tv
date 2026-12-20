@@ -34,7 +34,7 @@ import { createGridNav, createListNav } from "./nav.js";
 import { visibleLiveEvents } from "./live-events.js";
 import { getFavorites, pruneFavorites, toggleFavoriteState } from "./favorites-ui.js";
 import { visibleFavorites, isFavorite } from "./favorites.js";
-import { wireFeedbackControl, refreshFeedbackControlLabel } from "./tv-feedback-ui.js";
+import { wireVoiceNoteControl, refreshVoiceNoteControlLabel } from "./tv-voice-note-ui.js";
 
 // Debounced so flicking across several tiles quickly doesn't fire a burst
 // of real YouTube embed requests for tiles the viewer never settles on —
@@ -81,9 +81,9 @@ const homeScreenEl = document.getElementById("tv-home-screen");
 const gridEl = document.getElementById("tv-home-grid");
 const homeMessageEl = document.getElementById("tv-home-message");
 const langSwitchEl = document.getElementById("lang-toggle");
-const feedbackControlEl = document.getElementById("tv-feedback-control");
-const feedbackControlLabelEl = document.getElementById("tv-feedback-control-label");
-const feedbackStatusEl = document.getElementById("tv-feedback-status");
+const voiceNoteControlEl = document.getElementById("tv-voice-note-control");
+const voiceNoteControlLabelEl = document.getElementById("tv-voice-note-control-label");
+const voiceNoteStatusEl = document.getElementById("tv-voice-note-status");
 
 function channelNowState(channelName) {
   return channelNowStatePure(allVideos, schedules, channelName);
@@ -484,22 +484,22 @@ function isLangSwitchFocused() {
   return document.activeElement === langSwitchEl;
 }
 
-// Ticket #228 (part of spec #224): the Voice note feedback control, as its
-// own one-item createListNav region too (ADR-0024's same pattern, applied a
+// Ticket #228 (part of spec #224): the Voice note control, as its own
+// one-item createListNav region too (ADR-0024's same pattern, applied a
 // second time) — reached from the language switch's own region via a
 // further ArrowUp, rather than directly from the tile grid, so the grid's
 // existing ArrowUp boundary check above (langNav vs. the grid) doesn't need
 // to decide between two different "region above the top row" targets. Like
 // langNav, this control is a real <button> with its own click handler
-// (wireFeedbackControl, tv-feedback-ui.js) — no onActivate wiring needed
+// (wireVoiceNoteControl, tv-voice-note-ui.js) — no onActivate wiring needed
 // here either.
-const feedbackNav = createListNav({ getItems: () => [feedbackControlEl] });
+const voiceNoteNav = createListNav({ getItems: () => [voiceNoteControlEl] });
 
-function isFeedbackControlFocused() {
-  return document.activeElement === feedbackControlEl;
+function isVoiceNoteControlFocused() {
+  return document.activeElement === voiceNoteControlEl;
 }
 
-wireFeedbackControl(feedbackControlEl, feedbackControlLabelEl, feedbackStatusEl);
+wireVoiceNoteControl(voiceNoteControlEl, voiceNoteControlLabelEl, voiceNoteStatusEl);
 
 // Hides this screen and hands off to the Player screen (ticket #189) via
 // the "neritv:open-player" event — see tv-player.js's own module comment
@@ -537,17 +537,17 @@ gridEl.addEventListener("focusin", (event) => {
 //
 // Ticket #228 extends this into a third region, chained one level further
 // up from the language switch rather than directly off the grid: ArrowUp
-// from the switch reaches the feedback control (previously a no-op, since
+// from the switch reaches the Voice note control (previously a no-op, since
 // isLangSwitchFocused() short-circuited ArrowUp entirely — nothing was lost
 // by giving that case a destination instead), and ArrowDown from the
-// feedback control returns to the switch, which in turn still returns to
-// the grid exactly as before. Left/Right on the feedback control are
+// Voice note control returns to the switch, which in turn still returns to
+// the grid exactly as before. Left/Right on the Voice note control are
 // no-ops, the same policy as the switch's own single-item region.
 const ARROW_HANDLERS = {
   ArrowUp: () => {
-    if (isFeedbackControlFocused()) return;
+    if (isVoiceNoteControlFocused()) return;
     if (isLangSwitchFocused()) {
-      feedbackNav.focusWhere(() => true);
+      voiceNoteNav.focusWhere(() => true);
       return;
     }
     const items = getGridItems();
@@ -559,7 +559,7 @@ const ARROW_HANDLERS = {
     }
   },
   ArrowDown: () => {
-    if (isFeedbackControlFocused()) {
+    if (isVoiceNoteControlFocused()) {
       langNav.focusWhere(() => true);
     } else if (isLangSwitchFocused()) {
       gridNav.focusWhere((tile) => tile.dataset.channel === lastFocusedChannel);
@@ -568,10 +568,10 @@ const ARROW_HANDLERS = {
     }
   },
   ArrowLeft: () => {
-    if (!isLangSwitchFocused() && !isFeedbackControlFocused()) gridNav.moveHorizontal(-1);
+    if (!isLangSwitchFocused() && !isVoiceNoteControlFocused()) gridNav.moveHorizontal(-1);
   },
   ArrowRight: () => {
-    if (!isLangSwitchFocused() && !isFeedbackControlFocused()) gridNav.moveHorizontal(1);
+    if (!isLangSwitchFocused() && !isVoiceNoteControlFocused()) gridNav.moveHorizontal(1);
   },
 };
 
@@ -594,7 +594,7 @@ document.addEventListener("keydown", (event) => {
 // automatically, since it's present in this screen's static markup.
 function refreshChromeLanguage() {
   renderHomeMessage();
-  refreshFeedbackControlLabel(feedbackControlEl, feedbackControlLabelEl);
+  refreshVoiceNoteControlLabel(voiceNoteControlEl, voiceNoteControlLabelEl);
   if (lineupStatus === "success" && !scheduleMessage) renderHome();
 }
 

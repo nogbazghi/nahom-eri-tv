@@ -111,7 +111,15 @@ const AUDIO_EXTENSIONS = {
 
 export function contentTypeToExtension(contentType) {
   if (typeof contentType !== "string") return "bin";
-  return AUDIO_EXTENSIONS[contentType.toLowerCase()] ?? "bin";
+  // A real Content-Type header carries codec parameters the browser's own
+  // MediaRecorder sets by default (e.g. "audio/webm;codecs=opus") — bug
+  // caught by code review: matching the full string verbatim meant every
+  // real Android TV submission (the one actual caller) missed every entry
+  // below and silently fell back to a meaningless ".bin" extension, even
+  // though the audio itself still stored/played fine via the preserved
+  // httpMetadata.contentType. Strip any ";params" before matching.
+  const mimeType = contentType.split(";")[0].trim().toLowerCase();
+  return AUDIO_EXTENSIONS[mimeType] ?? "bin";
 }
 
 export function buildAudioObjectKey({ platform, id, contentType }) {
