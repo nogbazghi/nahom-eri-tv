@@ -136,6 +136,13 @@ Set in `feedback-wrangler.toml` (vars/bindings) or via `wrangler secret put`:
 
 ## Deploy
 
+Ticket #229's `worker/setup-feedback-infra.sh` wizard walks through every step
+below interactively — creating the Resend account/API key, running the
+`wrangler kv`/`wrangler r2` commands itself, writing the resulting ids/URL
+into `feedback-wrangler.toml`, and setting the secret and deploying — rather
+than hand-editing TOML and retyping these commands yourself. Run it with
+`./worker/setup-feedback-infra.sh` from the repo root. The steps it automates:
+
 1. `npx wrangler kv namespace create RATE_LIMITS` and
    `npx wrangler kv namespace create FEEDBACK_RECORDS` — put both returned
    ids into `feedback-wrangler.toml`'s `kv_namespaces`.
