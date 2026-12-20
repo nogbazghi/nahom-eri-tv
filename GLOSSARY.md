@@ -84,6 +84,10 @@ _Avoid_: Favorites row (it's a section that can hold several rows, not a single 
 A standalone, feature-length scripted/fictional work, enforced by a duration floor well above every other channel's spam-filter floor (see [ADR-0016](./docs/adr/0016-movies-channel-scoped-to-standalone-films.md)) rather than any label, since uploaders don't tag the distinction themselves. Not a documentary (History's territory) and not a serialized drama/series released in numbered parts ("Part N") — that content is explicitly out of scope for the Movies channel, not folded in.
 _Avoid_: Film (fine as a casual synonym, but the channel's `display_name` is "Movies"), Drama (ambiguous — covers both standalone films and the excluded serialized dramas)
 
+**Viewer feedback**:
+A free-form report a viewer sends directly to the app's maintainer — anonymous by default, with an optional reply-to email on phone/web only. Delivered privately (a notification email plus, for a Voice note, a stored audio link) rather than posted anywhere public; this repo's own GitHub issue tracker is deliberately not the destination, since the codebase is public but feedback shouldn't be. Submitted as free text on phone/web, or as a Voice note on Android TV — see [ADR-0027](./docs/adr/0027-viewer-feedback-is-private-and-platform-asymmetric.md). Every submission automatically carries its platform and the channel/page the viewer was on, so the maintainer doesn't have to ask.
+_Avoid_: Review (ambiguous with the Curation review dashboard's own Review decision, an unrelated internal curation concept), Report (implies reporting another user or piece of content for moderation, which this isn't), Support ticket (implies a formal ticketing system with replies/IDs/SLAs — there's no dashboard, just an email notification)
+
 ### Android TV redesign (Home/Player screens)
 
 **Channel tile**:
@@ -105,6 +109,10 @@ _Avoid_: Hover preview (TV has no hover — D-pad focus is the real trigger; the
 **Favorite toggle (TV)**:
 A long-press (~600ms, matching Android's own native long-press convention) on Center/Enter while a Channel tile is focused — the Android TV Home screen's equivalent of phone/web's per-row star button, which has no tile-grid analogue of its own. A normal short press still opens the Player screen, unchanged. Instant and silent, same as phone/web's toggle (no confirmation dialog); every tile shows a persistent star badge reflecting current favorited state (reusing phone/web's existing icon), and the tile's accessible name updates the same way phone/web's `addToFavoritesAriaLabel`/`removeFromFavoritesAriaLabel` does. No onboarding hint ships for it — long-press-to-favorite is treated as a familiar enough convention from other TV apps already. See [ADR-0026](./docs/adr/0026-android-tv-favoriting-is-a-long-press-on-the-tile.md).
 _Avoid_: Long-press (names the gesture only, not the feature it triggers), Star button (phone/web's term for an actual separate control — this is a gesture on the tile itself, not a second focusable element)
+
+**Voice note**:
+Android TV's own shape of Viewer feedback — a single raw audio recording, capped at 60 seconds, never transcribed. Captured via a toggle control on the Home screen (not the Player screen, since it isn't tied to any one video): press once to start recording, press again to stop and submit immediately, with no playback/review step and no accompanying text or contact-info field (typing either via an on-screen keyboard with a D-pad is exactly the friction this mechanism exists to avoid). Speech-to-text remains a deliberately deferred, separate decision — see [ADR-0027](./docs/adr/0027-viewer-feedback-is-private-and-platform-asymmetric.md)'s Considered Options.
+_Avoid_: Voice feedback (ambiguous with Viewer feedback generally, which also covers phone/web's text form), Recording (too generic — doesn't convey that it's specifically this one-shot, unreviewed submission mechanism)
 
 ### Viewership
 
