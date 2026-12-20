@@ -45,7 +45,7 @@ let capTimer = null;
 let statusHideTimer = null;
 
 function labelForState(state) {
-  return state === "recording" ? t("feedbackControlRecordingLabel") : t("feedbackControlIdleLabel");
+  return state === "recording" ? t("voiceNoteControlRecordingLabel") : t("voiceNoteControlIdleLabel");
 }
 
 // Exported so tv-home.js's own refreshChromeLanguage() (ticket #190's
@@ -103,13 +103,13 @@ async function submitRecording(statusEl, blob) {
       headers: { "Content-Type": blob.type || "audio/webm" },
       body: blob,
     });
-    showStatus(statusEl, t("feedbackSuccessMessage"));
+    showStatus(statusEl, t("voiceNoteSuccessMessage"));
   } catch {
     // A real network/recording error (Worker unreachable, offline, etc.) —
     // never the Worker's own response content, which is always the same
     // empty 204 on every outcome (worker/README-feedback.md) and so can
     // never itself distinguish success from silent rejection.
-    showStatus(statusEl, t("feedbackErrorMessage"));
+    showStatus(statusEl, t("voiceNoteErrorMessage"));
   }
 }
 
@@ -134,7 +134,7 @@ export function wireFeedbackControl(controlEl, labelEl, statusEl) {
       // hardware, an already-in-use device, etc.) — ticket #228's own
       // acceptance criterion: a clear message, not a silent failure or a
       // crash, and the control itself stays usable (not permanently hidden).
-      showStatus(statusEl, t("feedbackMicDeniedMessage"));
+      showStatus(statusEl, t("voiceNoteMicDeniedMessage"));
       return;
     }
 

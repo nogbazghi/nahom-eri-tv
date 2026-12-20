@@ -124,12 +124,30 @@ export const strings = {
   privacyFeedbackParagraph:
     "ርእይቶ እንተ ለኣኽኩምልና — ኣብ ወብሳይት ብጽሑፍ ወይ ኣብ Android TV ኣፕሊኬሽን ሓጺር ድምጺ ቐሪጽኩም — ናብ ሓደ ንእሽቶ Cloudflare Worker ንሕና ንኻየዶ ይልኣኽ፡ ምስ እትኣተውዎ መድረኽን ኣየናይ ቻነል ወይ ገጽ ትርእዩ ከም ዝነበርኩምን። ነብስኹም ክትልልዩ ኣየድልየኩምን እዩ፦ ኣብ ወብሳይት ምላሽ እንተ ደሊኹም ናይ ኢመይል ኣድራሻ ክትገድፉ ትኽእሉ ኢኹም፡ ናይ Android TV ኣፕሊኬሽን ግን ዋላ ሓንቲ ኣይሓትትን። ርእይቶ ብስቱር ናባና ጥራይ እዩ ዝልኣኽ፡ ኣብ ህዝባዊ ቦታ ፈጺሙ ኣይልጠፍን፡ ከምኡውን ድሕሪ 90 መዓልቲ ካብ ምልኣኽኩም ብኣውቶማቲክ ይድምሰስ — ዋላ'ውን እቲ ድምጺ ቅርጺን ኢመይል ኣድራሻን።",
 
+  // feedback.html — the phone/web Feedback form itself (ticket #227, part
+  // of spec #224). Best-effort draft — see the reviewer note at the top of
+  // this file; please review before merge.
+  feedbackNavLabel: "ርእይቶ",
+  feedbackPageHeading: "ርእይቶ",
+  feedbackPageIntro:
+    "ብዛዕባ ጌጋ፡ ሕቶ፡ ወይ ሰላምታ ንገሩና — ስምኩም ወይ ኢመይልኩም ምሃብ ኣየድልየኩምን።",
+  feedbackTextLabel: "ርእይቶኹም",
+  feedbackEmailLabel: "ኢመይል (ኣማራጺ፡ ንምላሽ)",
+  feedbackSubmitLabel: "ርእይቶ ለኣኽ",
+  feedbackSubmittingLabel: "ይልኣኽ ኣሎ…",
+  feedbackSuccessMessage: "ብዛዕባ ርእይቶኹም ነመስግን!",
+  feedbackEmptyErrorMessage: "ቅድሚ ምልኣኽ ርእይቶ ጽሓፉ በጃኹም።",
+  feedbackErrorMessage:
+    "ርእይቶኹም ኣብ ምልኣኽ ጸገም ኣጋጢሙ። ግንኙነትካ ረጋግጽ እሞ ደጊምካ ፈትን።",
+
   // Android TV Home screen's Voice note feedback control (docs/tv-home.js +
-  // docs/tv-feedback-ui.js, ticket #228). Best-effort draft — see the
-  // reviewer note at the top of this file; please review before merge.
-  feedbackControlIdleLabel: "ርእይቶ ላኣኽ",
-  feedbackControlRecordingLabel: "ይቕረጽ ኣሎ — ንምውጻእን ምልኣኽን ጠውቕ",
-  feedbackMicDeniedMessage: "ርእይቶ ምሃብ ናይ ማይክሮፎን ፍቓድ የድልዮ። በጃኹም ኣብ ናይ መሳርሕኹም ቅጥታት ፍቐዱ።",
-  feedbackSuccessMessage: "የቐንየልና — ርእይቶኹም ተላኢኹ።",
-  feedbackErrorMessage: "ርእይቶኹም ምልኣኽ ኣይተኻእለን። በጃኹም ደጊምኩም ፈትኑ።",
+  // docs/tv-feedback-ui.js, ticket #228). Prefixed "voiceNote" rather than
+  // reusing "feedback*" (see strings.en.js's own comment on this same
+  // merge-time key collision). Best-effort draft — see the reviewer note at
+  // the top of this file; please review before merge.
+  voiceNoteControlIdleLabel: "ርእይቶ ላኣኽ",
+  voiceNoteControlRecordingLabel: "ይቕረጽ ኣሎ — ንምውጻእን ምልኣኽን ጠውቕ",
+  voiceNoteMicDeniedMessage: "ርእይቶ ምሃብ ናይ ማይክሮፎን ፍቓድ የድልዮ። በጃኹም ኣብ ናይ መሳርሕኹም ቅጥታት ፍቐዱ።",
+  voiceNoteSuccessMessage: "የቐንየልና — ርእይቶኹም ተላኢኹ።",
+  voiceNoteErrorMessage: "ርእይቶኹም ምልኣኽ ኣይተኻእለን። በጃኹም ደጊምኩም ፈትኑ።",
 };
