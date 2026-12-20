@@ -128,4 +128,17 @@ export const strings = {
   privacyFeedbackHeading: "Feedback you choose to send",
   privacyFeedbackParagraph:
     "If you send us feedback — written on the website, or a short voice recording on the Android TV app — it's sent to a small Cloudflare Worker we run, along with which platform and which channel or page you were on. You don't have to identify yourself: on the website you can optionally leave an email address if you'd like a reply; the Android TV app doesn't ask for one at all. Feedback is sent privately to us, never posted publicly, and is automatically deleted — including any voice recording and email address — 90 days after you send it.",
+
+  // Android TV Home screen's Voice note feedback control (docs/tv-home.js +
+  // docs/tv-feedback-ui.js, ticket #228, part of spec #224) — its own
+  // one-item navigable region (ADR-0024's pattern), pressed once to start
+  // recording and again to stop and immediately submit, capped at 60s, no
+  // playback/review step. feedbackControlIdleLabel also doubles as this
+  // control's resting accessible name (its own visible label text, not a
+  // separate aria-label — same convention as #lang-toggle's own labels).
+  feedbackControlIdleLabel: "Send Feedback",
+  feedbackControlRecordingLabel: "Recording — press to stop and send",
+  feedbackMicDeniedMessage: "Feedback needs microphone access. Please allow it in your device settings.",
+  feedbackSuccessMessage: "Thanks — your feedback was sent.",
+  feedbackErrorMessage: "Couldn't send your feedback. Please try again.",
 };

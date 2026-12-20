@@ -1,13 +1,18 @@
 package org.atleritrea.nahomeritv.androidtv
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.View
+import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 
 /**
  * Ticket #182 (part of spec #180): the entire Android TV wrapper is this one
@@ -28,6 +33,32 @@ import androidx.activity.OnBackPressedCallback
 class MainActivity : ComponentActivity() {
 
     private lateinit var webView: WebView
+
+    // Ticket #228 (part of spec #224): the one `PermissionRequest` currently
+    // waiting on the RECORD_AUDIO runtime-permission dialog below, if any.
+    // Only one is ever meaningfully in flight at a time in this
+    // single-WebView app — a second audio permission request arriving before
+    // the dialog resolves simply replaces whichever one was pending, the
+    // same single-pending-thing simplification docs/tv-home.js's own
+    // long-press timer already accepts elsewhere in this project.
+    private var pendingAudioPermissionRequest: PermissionRequest? = null
+
+    // Must be registered unconditionally as a field initializer (runs before
+    // onCreate, i.e. before this Activity reaches STARTED) — the Activity
+    // Result API requires registration before that point, the same reason
+    // playerAwareBackCallback below is wired via the lifecycle-aware
+    // OnBackPressedDispatcher rather than some later ad hoc hook.
+    private val recordAudioPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val request = pendingAudioPermissionRequest
+            pendingAudioPermissionRequest = null
+            if (request == null) return@registerForActivityResult
+            if (granted) {
+                request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+            } else {
+                request.deny()
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -100,8 +131,68 @@ class MainActivity : ComponentActivity() {
         webView.webViewClient = WebViewClient()
         // Lets Chromium's media-permission prompts (e.g. for the YouTube
         // iframe) resolve automatically instead of silently doing nothing,
-        // since there's no on-TV browser chrome to show a permission UI in.
-        webView.webChromeClient = WebChromeClient()
+        // since there's no on-TV browser chrome to show a permission UI in —
+        // the base WebChromeClient.onPermissionRequest() denies every
+        // request by default, which is exactly "resolve automatically"
+        // rather than leaving the page's own Promise hanging forever.
+        //
+        // Ticket #228 (part of spec #224) adds the one override this app
+        // has ever needed: RESOURCE_AUDIO_CAPTURE (the Home screen's Voice
+        // note control's own getUserMedia() call, docs/tv-feedback-ui.js)
+        // now gets a real grant/deny decision instead of that same default
+        // deny, via [handleAudioPermissionRequest] below. Every other
+        // resource type (there are none others this app currently requests,
+        // but the YouTube iframe's own prompts are the ones the comment
+        // above already covers) still falls through to the base class's
+        // unchanged default behavior via the `super` call — zero regression
+        // for anything that isn't this one new audio-capture request.
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: PermissionRequest) {
+                if (!request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) {
+                    super.onPermissionRequest(request)
+                    return
+                }
+                handleAudioPermissionRequest(request)
+            }
+        }
+    }
+
+    /**
+     * Ticket #228 (part of spec #224): grants the WebView's own
+     * `getUserMedia({ audio: true })` call (docs/tv-feedback-ui.js's Voice
+     * note recording) real microphone access — never a full native
+     * `SpeechRecognizer`/`RecognitionListener` integration, since no
+     * transcription is attempted (spec #224's own Implementation Decisions);
+     * recording and the 60-second cap are both enforced entirely in the
+     * page's own JS via `MediaRecorder`, not here.
+     *
+     * If the RECORD_AUDIO runtime permission is already granted (a later
+     * recording attempt, or a device where it was granted some other way),
+     * the WebView's request is granted immediately with no dialog. Otherwise
+     * this triggers the real Android runtime-permission prompt first
+     * ([recordAudioPermissionLauncher] above), and only grants or denies the
+     * WebView's own request once that resolves.
+     *
+     * No separate evaluateJavascript-based bridge (unlike
+     * [playerAwareBackCallback] above) is needed to tell the page a denial
+     * happened: denying `request` here makes Chromium reject the page's own
+     * `getUserMedia()` Promise with `NotAllowedError`, exactly like any other
+     * browser — docs/tv-feedback-ui.js already catches that rejection itself
+     * and shows ticket #228's own "feedback needs microphone access" message.
+     * That rejection *is* the native-to-JS signal this ticket calls for,
+     * just carried over the standard Web Permissions/`getUserMedia` API's
+     * own rejection path rather than a second, bespoke round-trip.
+     */
+    private fun handleAudioPermissionRequest(request: PermissionRequest) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+            return
+        }
+
+        pendingAudioPermissionRequest = request
+        recordAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
     }
 
     /**
