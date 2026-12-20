@@ -116,4 +116,11 @@ export const strings = {
   privacyYoutubeHeading: "ናይ YouTube ዝተጠቕለለ ፕሌየር",
   privacyYoutubeParagraph:
     "ነፍሲ ወከፍ ቪድዮ ብናይ YouTube ገዛእ ርእሱ ዝተጠቕለለ ፕሌየር እዩ ዝጻወት፡ ብቐጥታ ካብ ሰርቨራት YouTube/Google ዝጽዓን። እቲ ዝተጠቕለለ ፕሌየር፡ ካብቲ ኣብ ላዕሊ ተገሊጹ ዘሎ ፍሉይ ኮይኑ፡ ብገዛእ ርእሱ ብመሰረት ፖሊሲታት ግላዊነት YouTube ከምኡውን Google ሓበሬታ ይእክብን ይሰርሕን — Nahom Eri TV እንታይ ከም ዝእክብ ዝርእዮ ወይ ዝቆጻጸሮ ነገር የብሉን።",
+
+  // privacy.html prose (ticket #226, part of spec #224). Best-effort draft —
+  // see the reviewer note at the top of this file; please review before
+  // merge.
+  privacyFeedbackHeading: "እትልእኾ ርእይቶ",
+  privacyFeedbackParagraph:
+    "ርእይቶ እንተ ለኣኽኩምልና — ኣብ ወብሳይት ብጽሑፍ ወይ ኣብ Android TV ኣፕሊኬሽን ሓጺር ድምጺ ቐሪጽኩም — ናብ ሓደ ንእሽቶ Cloudflare Worker ንሕና ንኻየዶ ይልኣኽ፡ ምስ እትኣተውዎ መድረኽን ኣየናይ ቻነል ወይ ገጽ ትርእዩ ከም ዝነበርኩምን። ነብስኹም ክትልልዩ ኣየድልየኩምን እዩ፦ ኣብ ወብሳይት ምላሽ እንተ ደሊኹም ናይ ኢመይል ኣድራሻ ክትገድፉ ትኽእሉ ኢኹም፡ ናይ Android TV ኣፕሊኬሽን ግን ዋላ ሓንቲ ኣይሓትትን። ርእይቶ ብስቱር ናባና ጥራይ እዩ ዝልኣኽ፡ ኣብ ህዝባዊ ቦታ ፈጺሙ ኣይልጠፍን፡ ከምኡውን ድሕሪ 90 መዓልቲ ካብ ምልኣኽኩም ብኣውቶማቲክ ይድምሰስ — ዋላ'ውን እቲ ድምጺ ቅርጺን ኢመይል ኣድራሻን።",
 };

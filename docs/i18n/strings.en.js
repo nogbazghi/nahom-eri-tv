@@ -122,4 +122,10 @@ export const strings = {
   privacyYoutubeHeading: "YouTube's embedded player",
   privacyYoutubeParagraph:
     "Every video plays through YouTube's own embedded player, loaded directly from YouTube/Google's servers. That embedded player independently collects and processes data under YouTube's and Google's own privacy policies, separate from anything described above — Nahom Eri TV has no visibility into, or control over, what it collects.",
+
+  // privacy.html prose (ticket #226, part of spec #224) — the Viewer
+  // feedback feature's own disclosure, following ADR-0027's settled design.
+  privacyFeedbackHeading: "Feedback you choose to send",
+  privacyFeedbackParagraph:
+    "If you send us feedback — written on the website, or a short voice recording on the Android TV app — it's sent to a small Cloudflare Worker we run, along with which platform and which channel or page you were on. You don't have to identify yourself: on the website you can optionally leave an email address if you'd like a reply; the Android TV app doesn't ask for one at all. Feedback is sent privately to us, never posted publicly, and is automatically deleted — including any voice recording and email address — 90 days after you send it.",
 };
