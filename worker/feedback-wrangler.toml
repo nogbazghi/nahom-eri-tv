@@ -1,0 +1,28 @@
+name = "nahom-eri-tv-feedback"
+main = "feedback.js"
+compatibility_date = "2024-11-01"
+
+kv_namespaces = [
+  { binding = "RATE_LIMITS", id = "REPLACE_WITH_RATE_LIMITS_NAMESPACE_ID" },
+  { binding = "FEEDBACK_RECORDS", id = "REPLACE_WITH_FEEDBACK_RECORDS_NAMESPACE_ID" }
+]
+
+r2_buckets = [
+  { binding = "FEEDBACK_AUDIO", bucket_name = "nahom-eri-tv-feedback-audio" }
+]
+
+[vars]
+ALLOWED_ORIGIN = "https://nogbazghi.github.io"
+MAINTAINER_EMAIL = "nahom360@gmail.com"
+FEEDBACK_FROM_EMAIL = "feedback@nahomeri.tv"
+# The R2 bucket's public base URL (its "Public Development URL", or a custom
+# domain mapped to it in the Cloudflare dashboard) — the email notification
+# joins this with the stored object's key to link to a Voice note's audio.
+AUDIO_PUBLIC_BASE_URL = "https://REPLACE_WITH_BUCKET_PUBLIC_BASE_URL"
+
+# Daily sweep that enforces the 90-day retention window on both FEEDBACK_RECORDS
+# (which holds any stored contactEmail) and FEEDBACK_AUDIO (R2). Deliberately a
+# Worker Cron Trigger, not an R2 lifecycle rule, so retention policy is
+# committed code rather than dashboard-only configuration — see README.md.
+[triggers]
+crons = ["0 4 * * *"]
