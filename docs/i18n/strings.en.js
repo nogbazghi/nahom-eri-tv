@@ -128,4 +128,26 @@ export const strings = {
   privacyFeedbackHeading: "Feedback you choose to send",
   privacyFeedbackParagraph:
     "If you send us feedback — written on the website, or a short voice recording on the Android TV app — it's sent to a small Cloudflare Worker we run, along with which platform and which channel or page you were on. You don't have to identify yourself: on the website you can optionally leave an email address if you'd like a reply; the Android TV app doesn't ask for one at all. Feedback is sent privately to us, never posted publicly, and is automatically deleted — including any voice recording and email address — 90 days after you send it.",
+
+  // feedback.html — the phone/web Feedback form itself (ticket #227, part
+  // of spec #224). The "Feedback" nav link label is shared across
+  // index.html/about.html/privacy.html/feedback.html's headers (ticket
+  // #200's own About/Privacy nav-link pattern).
+  feedbackNavLabel: "Feedback",
+  feedbackPageHeading: "Feedback",
+  feedbackPageIntro:
+    "Tell us about a bug, a request, or just say hello — you don't need to leave your name or email.",
+  feedbackTextLabel: "Your feedback",
+  feedbackEmailLabel: "Email (optional, for a reply)",
+  feedbackSubmitLabel: "Send feedback",
+  feedbackSubmittingLabel: "Sending…",
+  feedbackSuccessMessage: "Thanks for your feedback!",
+  feedbackEmptyErrorMessage: "Please write some feedback before sending.",
+  // Shown only when fetch() itself throws/rejects (a real network error,
+  // the Worker unreachable) — worker/feedback.js always responds 204 on
+  // every outcome (accepted, rate-limited, bad origin, malformed), so this
+  // app has no way to show a true "your feedback was rejected" state and
+  // doesn't try to (see worker/README-feedback.md).
+  feedbackErrorMessage:
+    "Something went wrong sending your feedback. Check your connection and try again.",
 };

@@ -788,6 +788,71 @@ main.about kbd {
   padding: 0.05rem 0.35rem;
 }
 
+/* Feedback form (docs/feedback.html, docs/feedback-ui.js), ticket #227,
+   part of spec #224 — a simple open text box plus an optional email field,
+   reusing main.about's own prose layout/width. */
+.feedback-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.feedback-form label {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-top: 0.5rem;
+}
+
+.feedback-form textarea,
+.feedback-form input[type="email"] {
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  color: var(--fg);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.6rem 0.7rem;
+  resize: vertical;
+}
+
+.feedback-form textarea:focus,
+.feedback-form input[type="email"]:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+#feedback-submit {
+  align-self: flex-start;
+  margin-top: 0.5rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  font-family: var(--font-body);
+  font-weight: 600;
+  padding: 0.5rem 1.2rem;
+}
+
+#feedback-submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.feedback-status {
+  font-size: 0.9rem;
+  margin-top: 0.5rem;
+}
+
+.feedback-status--success {
+  color: var(--kebire);
+}
+
+.feedback-status--error {
+  color: var(--accent);
+}
+
 /* Minimal remote-control view (ticket #40, spec #35) — replaces #local-view
    entirely while a Cast session is active. No player, no schedule grid:
    just where it's casting to, the current channel, a switcher, and a way

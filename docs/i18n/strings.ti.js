@@ -123,4 +123,20 @@ export const strings = {
   privacyFeedbackHeading: "እትልእኾ ርእይቶ",
   privacyFeedbackParagraph:
     "ርእይቶ እንተ ለኣኽኩምልና — ኣብ ወብሳይት ብጽሑፍ ወይ ኣብ Android TV ኣፕሊኬሽን ሓጺር ድምጺ ቐሪጽኩም — ናብ ሓደ ንእሽቶ Cloudflare Worker ንሕና ንኻየዶ ይልኣኽ፡ ምስ እትኣተውዎ መድረኽን ኣየናይ ቻነል ወይ ገጽ ትርእዩ ከም ዝነበርኩምን። ነብስኹም ክትልልዩ ኣየድልየኩምን እዩ፦ ኣብ ወብሳይት ምላሽ እንተ ደሊኹም ናይ ኢመይል ኣድራሻ ክትገድፉ ትኽእሉ ኢኹም፡ ናይ Android TV ኣፕሊኬሽን ግን ዋላ ሓንቲ ኣይሓትትን። ርእይቶ ብስቱር ናባና ጥራይ እዩ ዝልኣኽ፡ ኣብ ህዝባዊ ቦታ ፈጺሙ ኣይልጠፍን፡ ከምኡውን ድሕሪ 90 መዓልቲ ካብ ምልኣኽኩም ብኣውቶማቲክ ይድምሰስ — ዋላ'ውን እቲ ድምጺ ቅርጺን ኢመይል ኣድራሻን።",
+
+  // feedback.html — the phone/web Feedback form itself (ticket #227, part
+  // of spec #224). Best-effort draft — see the reviewer note at the top of
+  // this file; please review before merge.
+  feedbackNavLabel: "ርእይቶ",
+  feedbackPageHeading: "ርእይቶ",
+  feedbackPageIntro:
+    "ብዛዕባ ጌጋ፡ ሕቶ፡ ወይ ሰላምታ ንገሩና — ስምኩም ወይ ኢመይልኩም ምሃብ ኣየድልየኩምን።",
+  feedbackTextLabel: "ርእይቶኹም",
+  feedbackEmailLabel: "ኢመይል (ኣማራጺ፡ ንምላሽ)",
+  feedbackSubmitLabel: "ርእይቶ ለኣኽ",
+  feedbackSubmittingLabel: "ይልኣኽ ኣሎ…",
+  feedbackSuccessMessage: "ብዛዕባ ርእይቶኹም ነመስግን!",
+  feedbackEmptyErrorMessage: "ቅድሚ ምልኣኽ ርእይቶ ጽሓፉ በጃኹም።",
+  feedbackErrorMessage:
+    "ርእይቶኹም ኣብ ምልኣኽ ጸገም ኣጋጢሙ። ግንኙነትካ ረጋግጽ እሞ ደጊምካ ፈትን።",
 };
