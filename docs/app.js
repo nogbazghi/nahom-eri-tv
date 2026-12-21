@@ -65,20 +65,13 @@ let playerStallTimeoutId = null;
 // Outcome of the most recent lineup-loader.js fetch cycle — "success" or
 // "error". Paired with navigator.onLine by selectLineupMessage() (inside
 // lineup-loader.js) to decide what, if anything, replaces the guide. Set
-// from onLineupData()/onLineupMessage() below, lineup-loader.js's own two
-// callback hooks.
+// from onLineupMessage() below, lineup-loader.js's own status arg (computed
+// once there, as the single source of truth for this).
 let lineupStatus = "success";
 // The message currently shown in place of the guide, or null when the real
 // schedule is showing. Mirrors scheduleMessageEl so renderGuide() etc. can
 // check it without reading back from the DOM.
 let scheduleMessage = null;
-// True for the span between onLineupData() and onLineupMessage() within one
-// lineup-loader.js fetch cycle — lets onLineupMessage() tell a cycle whose
-// fetch just succeeded apart from one whose fetch failed (lineup-loader.js
-// only calls onLineupData() on success), so lineupStatus above can still
-// flip to "error" on a failed retry exactly as the old hand-rolled
-// loadLineup() did.
-let lineupDataArrivedThisCycle = false;
 
 const CHANNEL_DOT_COLORS = ["var(--accent)", "var(--kebire)", "#9a7fd1", "#d97757"];
 
@@ -133,16 +126,15 @@ function onLineupData(data) {
   channelNames = Object.keys(schedules);
   pruneFavorites(channelNames);
   liveEvents = data.liveEvents;
-  lineupDataArrivedThisCycle = true;
 }
 
 // lineup-loader.js's onMessage hook: fires after every fetch cycle — the
 // initial one and every retry triggered by its own "online" listener — with
 // whatever selectLineupMessage() decided (connectivity + how the fetch
-// went). Shows the offline/error state or lets playback proceed.
-function onLineupMessage(message) {
-  lineupStatus = lineupDataArrivedThisCycle ? "success" : "error";
-  lineupDataArrivedThisCycle = false;
+// went) and that cycle's own fetch status. Shows the offline/error state or
+// lets playback proceed.
+function onLineupMessage(message, status) {
+  lineupStatus = status;
 
   scheduleMessage = message;
   renderScheduleMessage();

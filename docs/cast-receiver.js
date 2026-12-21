@@ -26,13 +26,10 @@ let playerReady = false;
 // Outcome of the most recent lineup-loader.js fetch cycle — "success" or
 // "error". Paired with navigator.onLine by selectLineupMessage() (inside
 // lineup-loader.js) to decide whether to show the offline/error message
-// instead of playing.
+// instead of playing. Set from onLineupMessage() below, lineup-loader.js's
+// own status arg (computed once there, as the single source of truth for
+// this).
 let lineupStatus = "success";
-// True for the span between onLineupData() and onLineupMessage() within one
-// lineup-loader.js fetch cycle — see app.js's own copy of this flag for why
-// it's needed to recover a precise success/error lineupStatus the same way
-// the old hand-rolled loadLineup() tracked it.
-let lineupDataArrivedThisCycle = false;
 
 // A channel requested via a "tune" message that arrived before both the
 // player and the lineup were ready to act on it — applied as soon as
@@ -64,7 +61,6 @@ function onLineupData(data) {
       available: isChannelAvailable(videosForChannel(allVideos, name)),
     }))
   );
-  lineupDataArrivedThisCycle = true;
 }
 
 function pickDefaultChannel() {
@@ -85,9 +81,8 @@ function hideMessage() {
 // lineup-loader.js's onMessage hook: fires after every fetch cycle. Shows
 // the shared offline/error message when the fetch itself failed or the
 // browser is offline; otherwise lets playback start.
-function onLineupMessage(message) {
-  lineupStatus = lineupDataArrivedThisCycle ? "success" : "error";
-  lineupDataArrivedThisCycle = false;
+function onLineupMessage(message, status) {
+  lineupStatus = status;
 
   if (message) {
     showMessage(t(message));

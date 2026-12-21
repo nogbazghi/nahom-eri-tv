@@ -32,34 +32,34 @@ function setGlobals({ online, fetchImpl }) {
   return events;
 }
 
-test("online + successful fetch: onData gets the parsed lineup, onMessage gets null", async () => {
+test("online + successful fetch: onData gets the parsed lineup, onMessage gets null and status 'success'", async () => {
   const data = { videos: [{ id: "a" }], schedules: { ChannelA: {} }, liveEvents: [] };
   setGlobals({ online: true, fetchImpl: async () => fakeResponse(data) });
 
   const calls = { data: [], message: [] };
   await watchLineup({
     onData: (d) => calls.data.push(d),
-    onMessage: (m) => calls.message.push(m),
+    onMessage: (m, status) => calls.message.push([m, status]),
   });
 
   assert.deepEqual(calls.data, [data]);
-  assert.deepEqual(calls.message, [null]);
+  assert.deepEqual(calls.message, [[null, "success"]]);
 });
 
-test("online + failed fetch (bad status): onData never fires, onMessage gets the shared failure key", async () => {
+test("online + failed fetch (bad status): onData never fires, onMessage gets the shared failure key and status 'error'", async () => {
   setGlobals({ online: true, fetchImpl: async () => fakeResponse({}, false, 500) });
 
   const calls = { data: [], message: [] };
   await watchLineup({
     onData: (d) => calls.data.push(d),
-    onMessage: (m) => calls.message.push(m),
+    onMessage: (m, status) => calls.message.push([m, status]),
   });
 
   assert.deepEqual(calls.data, []);
-  assert.deepEqual(calls.message, [LINEUP_FAILURE_MESSAGE_KEY]);
+  assert.deepEqual(calls.message, [[LINEUP_FAILURE_MESSAGE_KEY, "error"]]);
 });
 
-test("online + rejected fetch (network error): onData never fires, onMessage gets the shared failure key", async () => {
+test("online + rejected fetch (network error): onData never fires, onMessage gets the shared failure key and status 'error'", async () => {
   setGlobals({
     online: true,
     fetchImpl: async () => {
@@ -70,25 +70,25 @@ test("online + rejected fetch (network error): onData never fires, onMessage get
   const calls = { data: [], message: [] };
   await watchLineup({
     onData: (d) => calls.data.push(d),
-    onMessage: (m) => calls.message.push(m),
+    onMessage: (m, status) => calls.message.push([m, status]),
   });
 
   assert.deepEqual(calls.data, []);
-  assert.deepEqual(calls.message, [LINEUP_FAILURE_MESSAGE_KEY]);
+  assert.deepEqual(calls.message, [[LINEUP_FAILURE_MESSAGE_KEY, "error"]]);
 });
 
-test("offline, even with a successful fetch: onData still fires (the fetch itself succeeded), but onMessage still shows the failure key", async () => {
+test("offline, even with a successful fetch: onData still fires (the fetch itself succeeded), but onMessage still shows the failure key — status is still 'success', since the fetch itself succeeded", async () => {
   const data = { videos: [], schedules: {}, liveEvents: [] };
   setGlobals({ online: false, fetchImpl: async () => fakeResponse(data) });
 
   const calls = { data: [], message: [] };
   await watchLineup({
     onData: (d) => calls.data.push(d),
-    onMessage: (m) => calls.message.push(m),
+    onMessage: (m, status) => calls.message.push([m, status]),
   });
 
   assert.deepEqual(calls.data, [data]);
-  assert.deepEqual(calls.message, [LINEUP_FAILURE_MESSAGE_KEY]);
+  assert.deepEqual(calls.message, [[LINEUP_FAILURE_MESSAGE_KEY, "success"]]);
 });
 
 test("recovers on the browser's 'online' event: a second fetch/message cycle runs, with no manual retry call needed", async () => {
@@ -106,11 +106,15 @@ test("recovers on the browser's 'online' event: a second fetch/message cycle run
   const calls = { data: [], message: [] };
   await watchLineup({
     onData: (d) => calls.data.push(d),
-    onMessage: (m) => calls.message.push(m),
+    onMessage: (m, status) => calls.message.push([m, status]),
   });
 
   assert.equal(fetchCount, 1);
-  assert.deepEqual(calls.message, [LINEUP_FAILURE_MESSAGE_KEY], "offline on the initial load, so the failure message shows");
+  assert.deepEqual(
+    calls.message,
+    [[LINEUP_FAILURE_MESSAGE_KEY, "success"]],
+    "offline on the initial load, so the failure message shows, but the fetch itself still succeeded",
+  );
 
   // Connectivity returns: navigator.onLine flips true, then the browser
   // fires "online" — watchLineup() re-runs the same cycle with no extra
@@ -121,5 +125,40 @@ test("recovers on the browser's 'online' event: a second fetch/message cycle run
 
   assert.equal(fetchCount, 2);
   assert.deepEqual(calls.data, [firstData, secondData]);
-  assert.deepEqual(calls.message, [LINEUP_FAILURE_MESSAGE_KEY, null], "back online with a successful retry clears the message");
+  assert.deepEqual(
+    calls.message,
+    [
+      [LINEUP_FAILURE_MESSAGE_KEY, "success"],
+      [null, "success"],
+    ],
+    "back online with a successful retry clears the message",
+  );
+});
+
+test("online + failed fetch followed by a successful retry: onMessage's status flips from 'error' to 'success' across cycles", async () => {
+  let fetchCount = 0;
+  const events = setGlobals({
+    online: true,
+    fetchImpl: async () => {
+      fetchCount += 1;
+      if (fetchCount === 1) throw new Error("network down");
+      return fakeResponse({ videos: [], schedules: {}, liveEvents: [] });
+    },
+  });
+
+  const calls = { data: [], message: [] };
+  await watchLineup({
+    onData: (d) => calls.data.push(d),
+    onMessage: (m, status) => calls.message.push([m, status]),
+  });
+
+  assert.deepEqual(calls.message, [[LINEUP_FAILURE_MESSAGE_KEY, "error"]]);
+
+  events.dispatchEvent(new Event("online"));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  assert.deepEqual(calls.message, [
+    [LINEUP_FAILURE_MESSAGE_KEY, "error"],
+    [null, "success"],
+  ]);
 });

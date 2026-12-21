@@ -22,9 +22,13 @@ import { selectLineupMessage } from "./offline-message.js";
 // matching every existing caller's own never-throws loadLineup(), which
 // only ever assigned its local fields inside the try block. onMessage
 // always fires, with whatever selectLineupMessage() decides (a message key,
-// or null) — callers decide for themselves what to do next (e.g. "nothing
-// to play until this clears"), the same as each inline version already did
-// in its own applyLineupState().
+// or null) as its first argument, and this cycle's own fetch outcome
+// ("success"/"error") as its second — callers decide for themselves what to
+// do next (e.g. "nothing to play until this clears"), the same as each
+// inline version already did in its own applyLineupState(), but no longer
+// need to reconstruct that outcome themselves (e.g. via a "did onData fire
+// this cycle" flag) — this status *is* whether onData fired this cycle,
+// computed once, here, and handed to both hooks.
 //
 // onData firing isn't gated on onMessage's result: a successful fetch while
 // navigator.onLine happens to read false still updates a caller's data (the
@@ -40,7 +44,7 @@ async function loadOnce({ onData, onMessage }) {
   }
 
   if (data) onData(data);
-  onMessage(selectLineupMessage({ online: navigator.onLine, status }));
+  onMessage(selectLineupMessage({ online: navigator.onLine, status }), status);
 }
 
 // Entry point: runs the initial fetch/message cycle immediately, then wires

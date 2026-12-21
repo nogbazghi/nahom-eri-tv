@@ -73,13 +73,11 @@ let allVideos = [];
 let schedules = {};
 let channelNames = [];
 let liveEvents = [];
+// Outcome of the most recent lineup-loader.js fetch cycle — "success" or
+// "error". Set from onLineupMessage() below, lineup-loader.js's own status
+// arg (computed once there, as the single source of truth for this).
 let lineupStatus = "success";
 let scheduleMessage = null;
-// True for the span between onLineupData() and onLineupMessage() within one
-// lineup-loader.js fetch cycle — see app.js's own copy of this flag for why
-// it's needed to recover a precise success/error lineupStatus the same way
-// the old hand-rolled loadLineup() tracked it.
-let lineupDataArrivedThisCycle = false;
 
 // The Channel tile most recently focused or activated — used to restore
 // grid focus after a re-render (e.g. a language toggle tears down and
@@ -114,7 +112,6 @@ function onLineupData(data) {
   channelNames = Object.keys(schedules);
   liveEvents = data.liveEvents;
   pruneFavorites(channelNames);
-  lineupDataArrivedThisCycle = true;
 }
 
 function renderHomeMessage() {
@@ -127,9 +124,8 @@ function renderHomeMessage() {
 // offline/schedule-failure message should replace the tile grid (spec
 // #187's user story #16 — this screen, not the Player screen, owns that
 // message now that it's the real entry point).
-function onLineupMessage(message) {
-  lineupStatus = lineupDataArrivedThisCycle ? "success" : "error";
-  lineupDataArrivedThisCycle = false;
+function onLineupMessage(message, status) {
+  lineupStatus = status;
 
   scheduleMessage = message;
   renderHomeMessage();

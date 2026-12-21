@@ -62,13 +62,11 @@ let lineupEmpty = false;
 let playerStalled = false;
 let playerStallTimeoutId = null;
 
+// Outcome of the most recent lineup-loader.js fetch cycle — "success" or
+// "error". Set from onLineupMessage() below, lineup-loader.js's own status
+// arg (computed once there, as the single source of truth for this).
 let lineupStatus = "success";
 let scheduleMessage = null;
-// True for the span between onLineupData() and onLineupMessage() within one
-// lineup-loader.js fetch cycle — see app.js's own copy of this flag for why
-// it's needed to recover a precise success/error lineupStatus the same way
-// the old hand-rolled loadLineup() tracked it.
-let lineupDataArrivedThisCycle = false;
 
 const playerScreenEl = document.getElementById("tv-player-screen");
 const playerWrap = document.getElementById("player-wrap");
@@ -93,7 +91,6 @@ function onLineupData(data) {
   allVideos = data.videos;
   schedules = data.schedules;
   channelNames = Object.keys(schedules);
-  lineupDataArrivedThisCycle = true;
 }
 
 function renderScheduleMessage() {
@@ -111,9 +108,8 @@ function renderScheduleMessage() {
 // and gates tile selection on that succeeding, so this screen's own
 // schedule-failure message is a defense-in-depth fallback for this
 // screen's independent fetch failing on its own, not the common path.
-function onLineupMessage(message) {
-  lineupStatus = lineupDataArrivedThisCycle ? "success" : "error";
-  lineupDataArrivedThisCycle = false;
+function onLineupMessage(message, status) {
+  lineupStatus = status;
 
   scheduleMessage = message;
   renderScheduleMessage();
