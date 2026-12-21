@@ -14,6 +14,17 @@ export function isKnownChannel(channelId, knownChannels) {
   return knownChannels.includes(channelId);
 }
 
+// Ticket #233 (part of spec #231, ADR-0027): the TV app health signal's own
+// small fixed allow-list, mirroring isKnownChannel's shape. Kept in this
+// module (not channels.generated.js) since it isn't derived from
+// channels.yaml — it's a fixed, closed set of two failure types defined by
+// docs/tv-health.js, never regenerated.
+export const KNOWN_FAILURE_TYPES = ["webview_load", "js_error"];
+
+export function isKnownFailureType(failureType) {
+  return KNOWN_FAILURE_TYPES.includes(failureType);
+}
+
 // The Thursday of the ISO week containing `date` — ISO 8601 defines a year's
 // week 1 as the week containing that year's first Thursday, so pinning both
 // the input date and each candidate year's reference point to "its week's
@@ -44,10 +55,35 @@ export function shouldAcceptWatch({ origin, channelId, allowedOrigin, knownChann
   return isAllowedOrigin(origin, allowedOrigin) && isKnownChannel(channelId, knownChannels);
 }
 
+// Ticket #233's own acceptance check, mirroring shouldAcceptWatch's shape —
+// a separate function (not a shared one with knownChannels swapped in) since
+// the two payload shapes are validated against conceptually distinct
+// allow-lists that happen to look similar, not the same list reused.
+export function shouldAcceptHealth({ origin, failureType, allowedOrigin }) {
+  return isAllowedOrigin(origin, allowedOrigin) && isKnownFailureType(failureType);
+}
+
 export async function recordWatch(kv, key) {
   const current = await kv.get(key);
   const count = current === null ? 0 : parseInt(current, 10);
   await kv.put(key, String(count + 1));
+}
+
+// Ticket #233 (part of spec #231, ADR-0027): writes one TV app health event
+// to its own Analytics Engine dataset — isolated from viewership's own
+// storage (still Workers KV as of this ticket; ticket #232 migrates
+// viewership to its own separate Analytics Engine dataset) so a spike in
+// error volume can never compete with or suppress viewership writes. No
+// read-before-write, unlike recordWatch: Analytics Engine aggregates at
+// query time, not write time (see curation/export_tv_health_snapshot.py).
+// blobs[0] is the only dimension recorded — no stack trace, device
+// identifier, or session/user identifier of any kind, per ADR-0027/
+// GLOSSARY.md's "TV app health signal" entry.
+export function recordHealthEvent(analyticsEngine, failureType) {
+  analyticsEngine.writeDataPoint({
+    blobs: [failureType],
+    indexes: [failureType],
+  });
 }
 
 // A JSON POST isn't a CORS "simple request", so the browser sends an OPTIONS
@@ -71,15 +107,38 @@ export default {
       return emptyResponse(env.ALLOWED_ORIGIN);
     }
 
-    let channel;
+    let body;
     try {
-      ({ channel } = await request.json());
+      body = await request.json();
     } catch {
       return emptyResponse(env.ALLOWED_ORIGIN);
     }
 
+    const origin = request.headers.get("Origin");
+
+    // Two accepted payload shapes, same Worker/deployment, routed by the
+    // presence of `event: "tv_health"` (ticket #233, part of #231) — the
+    // original viewership payload (`{channel}`) has no `event` field at
+    // all, so an absent/mismatched `event` always falls through to the
+    // pre-existing viewership path below rather than needing its own
+    // explicit tag.
+    if (body?.event === "tv_health") {
+      const accepted = shouldAcceptHealth({
+        origin,
+        failureType: body.failureType,
+        allowedOrigin: env.ALLOWED_ORIGIN,
+      });
+
+      if (accepted) {
+        recordHealthEvent(env.TV_HEALTH, body.failureType);
+      }
+
+      return emptyResponse(env.ALLOWED_ORIGIN);
+    }
+
+    const { channel } = body ?? {};
     const accepted = shouldAcceptWatch({
-      origin: request.headers.get("Origin"),
+      origin,
       channelId: channel,
       allowedOrigin: env.ALLOWED_ORIGIN,
       knownChannels: KNOWN_CHANNELS,

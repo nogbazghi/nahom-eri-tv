@@ -35,6 +35,13 @@ import { visibleLiveEvents } from "./live-events.js";
 import { getFavorites, pruneFavorites, toggleFavoriteState } from "./favorites-ui.js";
 import { visibleFavorites, isFavorite } from "./favorites.js";
 import { wireVoiceNoteControl, refreshVoiceNoteControlLabel } from "./tv-voice-note-ui.js";
+// Ticket #233 (part of spec #231): side-effect-only import — installs
+// window.onerror and the native-bridge hook (window.__neritvReportWebViewLoadFailure)
+// as soon as this screen's module graph loads, same bootstrap style as
+// tv-voice-note-ui.js's own wiring below. Imported here rather than
+// tv-player.js since this screen always loads first (see androidtv.html);
+// either would do, since the hook only needs to exist once.
+import "./tv-health-ui.js";
 
 // Debounced so flicking across several tiles quickly doesn't fire a burst
 // of real YouTube embed requests for tiles the viewer never settles on —

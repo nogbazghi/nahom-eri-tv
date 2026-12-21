@@ -1,4 +1,4 @@
-name: Weekly Viewership Export
+name: Weekly Viewership & TV Health Export
 
 # Reads this week's per-channel watch counts from the Cloudflare Worker's
 # KV store (ticket #114) and commits a JSON snapshot under curation/
@@ -6,6 +6,14 @@ name: Weekly Viewership Export
 # own workflow file, on the same schedule as the curation pipeline
 # (curate.yml), so a bug in one job never blocks or masks failures in the
 # other.
+#
+# The export-tv-health job (ticket #233, part of spec #231, ADR-0027) does
+# the same for the separate TV app health signal, reading its own isolated
+# Analytics Engine dataset and committing curation/tv-health/ — a fully
+# separate job (not folded into the export job above) so a bug in one
+# export never blocks or masks a failure in the other, the same reasoning
+# that already justifies this being its own workflow file rather than a
+# job inside curate.yml.
 
 on:
   schedule:
@@ -66,6 +74,57 @@ jobs:
           # than retry: this step only ever adds a new
           # curation/viewership/<week>.json file, which can't conflict
           # with curate.yml's docs/data/videos.json changes.
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main
+
+  export-tv-health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          # Same admin-push-token reasoning as the export job above —
+          # required status checks on main block the default
+          # github-actions[bot] token's direct pushes unconditionally.
+          token: ${{ secrets.ADMIN_PUSH_TOKEN }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install dependencies
+        run: pip install -r curation/requirements.txt
+
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Export this week's TV app health snapshot
+        working-directory: curation
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_ANALYTICS_API_TOKEN: ${{ secrets.CF_ANALYTICS_API_TOKEN }}
+        run: python3 export_tv_health_snapshot.py
+
+      - name: Commit snapshot directly to main
+        run: |
+          git add curation/tv-health/
+          if git diff --cached --quiet; then
+            echo "No snapshot changes to commit."
+            exit 0
+          fi
+          git commit -m "Weekly TV app health snapshot [automated]"
+
+          # Rebase before pushing — same race this workflow's own export
+          # job above already guards against (this job's own schedule
+          # trigger runs alongside it, curate.yml's removal commit, and
+          # the sibling export job's own commit, all targeting main at
+          # the same cron time). Safe to rebase rather than retry: this
+          # step only ever adds a new curation/tv-health/<week>.json
+          # file, which can't conflict with any of those other paths.
           git fetch origin main
           git rebase origin/main
           git push origin HEAD:main
