@@ -23,6 +23,7 @@ const EXPECTED_SHELL_ASSETS = [
   "cast-protocol.js",
   "offline-message.js",
   "nav.js",
+  "safe-storage.js",
   "feedback.js",
   "feedback-ui.js",
   "ios-install-hint.js",
