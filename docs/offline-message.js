@@ -1,9 +1,10 @@
 // Pure decision logic for the schedule's offline/error state: given the
-// browser's current connectivity and how the last loadLineup() attempt went,
-// which message (if any) should replace the guide? No DOM, no fetch, no
-// side effects, so this is both <script type="module">-loadable by the
-// browser (app.js) and import-able directly by node --test
-// (offline-message.test.js) — see ticket #9.
+// browser's current connectivity and how the last lineup fetch went (see
+// lineup-loader.js, which wraps this together with the fetch itself and
+// the online-retry wiring), which message (if any) should replace the
+// guide? No DOM, no fetch, no side effects, so this is both <script
+// type="module">-loadable by the browser (app.js) and import-able directly
+// by node --test (offline-message.test.js) — see ticket #9.
 //
 // Per spec issue #7, any failure to load the schedule — offline, or online
 // but the fetch/response itself failed (e.g. a bad status or malformed

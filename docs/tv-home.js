@@ -25,8 +25,7 @@
 // preview clip — only activation (Enter/click) is a no-op, which falls out
 // naturally below from a Live event tile simply having no data-channel for
 // onActivate to act on.
-import { fetchLineupData } from "./lineup-data.js";
-import { selectLineupMessage } from "./offline-message.js";
+import { watchLineup } from "./lineup-loader.js";
 import { t, onLanguageChange } from "./i18n-ui.js";
 import { channelNowState as channelNowStatePure } from "./schedule.js";
 import { isChannelAvailable } from "./channel-availability.js";
@@ -75,6 +74,11 @@ let channelNames = [];
 let liveEvents = [];
 let lineupStatus = "success";
 let scheduleMessage = null;
+// True for the span between onLineupData() and onLineupMessage() within one
+// lineup-loader.js fetch cycle — see app.js's own copy of this flag for why
+// it's needed to recover a precise success/error lineupStatus the same way
+// the old hand-rolled loadLineup() tracked it.
+let lineupDataArrivedThisCycle = false;
 
 // The Channel tile most recently focused or activated — used to restore
 // grid focus after a re-render (e.g. a language toggle tears down and
@@ -100,20 +104,16 @@ function thumbnailUrl(videoId) {
   return `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
 }
 
-// Same never-throws contract as app.js's loadLineup(): a failure is
-// recorded in lineupStatus, never left as an unhandled rejection.
-async function loadLineup() {
-  try {
-    const data = await fetchLineupData();
-    allVideos = data.videos;
-    schedules = data.schedules;
-    channelNames = Object.keys(schedules);
-    liveEvents = data.liveEvents;
-    pruneFavorites(channelNames);
-    lineupStatus = "success";
-  } catch (err) {
-    lineupStatus = "error";
-  }
+// lineup-loader.js's onData hook: fires only on a successful fetch, with
+// the freshly-fetched lineup (see ticket #237, consolidating what used to
+// be this file's own hand-rolled loadLineup()).
+function onLineupData(data) {
+  allVideos = data.videos;
+  schedules = data.schedules;
+  channelNames = Object.keys(schedules);
+  liveEvents = data.liveEvents;
+  pruneFavorites(channelNames);
+  lineupDataArrivedThisCycle = true;
 }
 
 function renderHomeMessage() {
@@ -121,12 +121,16 @@ function renderHomeMessage() {
   homeMessageEl.hidden = !scheduleMessage;
 }
 
-// Decides, via the same pure selectLineupMessage() app.js uses, whether the
+// lineup-loader.js's onMessage hook: fires after every fetch cycle, via the
+// same pure selectLineupMessage() app.js uses, deciding whether the
 // offline/schedule-failure message should replace the tile grid (spec
 // #187's user story #16 — this screen, not the Player screen, owns that
 // message now that it's the real entry point).
-function applyLineupState() {
-  scheduleMessage = selectLineupMessage({ online: navigator.onLine, status: lineupStatus });
+function onLineupMessage(message) {
+  lineupStatus = lineupDataArrivedThisCycle ? "success" : "error";
+  lineupDataArrivedThisCycle = false;
+
+  scheduleMessage = message;
   renderHomeMessage();
 
   if (scheduleMessage) return; // nothing to browse until this clears
@@ -607,10 +611,6 @@ function refreshChromeLanguage() {
 
 onLanguageChange(refreshChromeLanguage);
 
-// Auto-recovery: when connectivity returns, reload the schedule with no
-// manual refresh required — same as app.js.
-window.addEventListener("online", () => {
-  loadLineup().then(applyLineupState);
-});
-
-loadLineup().then(applyLineupState);
+// Fetches the lineup, decides the offline/error message, and auto-recovers
+// on the browser's "online" event — same as app.js, via lineup-loader.js.
+watchLineup({ onData: onLineupData, onMessage: onLineupMessage });

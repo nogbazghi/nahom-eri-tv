@@ -42,9 +42,10 @@ export function getFavorites() {
 
 // Drops any stored favorite that no longer matches a current channel name
 // (renamed/removed by curation) and re-persists if that changed anything —
-// called once per successful lineup load (app.js's loadLineup()) so a stale
-// entry doesn't linger in storage indefinitely, on top of renderGuide()'s own
-// per-render filtering (ticket #93, part of #89).
+// called once per successful lineup load (app.js's onLineupData(), via
+// lineup-loader.js) so a stale entry doesn't linger in storage indefinitely,
+// on top of renderGuide()'s own per-render filtering (ticket #93, part of
+// #89).
 export function pruneFavorites(channelNames) {
   const pruned = visibleFavorites(favorites, channelNames);
   if (pruned.length !== favorites.length) {
