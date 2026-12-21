@@ -13,6 +13,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Eri TV" />
   <link rel="stylesheet" href="style.css" />
+  <!-- Cloudflare Web Analytics (ADR-0028): a genuinely third-party signal
+       — unlike every other signal in this app, this beacon reports
+       directly to Cloudflare, not this project's own Worker. -->
+  <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "cb23d75e6cc14a5ab8a5b2abad92d7b4"}'></script>
 </head>
 <body>
   <header>
