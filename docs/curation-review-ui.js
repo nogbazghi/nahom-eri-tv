@@ -22,6 +22,7 @@ import {
 import { findOpenCurationPr, fetchRunData } from "./curation-review-data.js";
 import { createGithubClient } from "./curation-review-github-client.js";
 import { finishReview } from "./curation-review-writeback.js";
+import { readJSON, writeJSON, readString, writeString, remove } from "./safe-storage.js";
 
 const STORAGE_KEY = "eriTvCurationReviewPat";
 const COLLAPSED_CHANNELS_STORAGE_KEY = "eriTvCurationReviewCollapsedChannels";
@@ -61,31 +62,19 @@ let runData = null;
 let collapsedChannels = new Set(readStoredCollapsedChannels());
 
 function readStoredCollapsedChannels() {
-  try {
-    const stored = localStorage.getItem(COLLAPSED_CHANNELS_STORAGE_KEY);
-    if (!stored) return [];
-    const parsed = JSON.parse(stored);
-    // A value that parses but isn't an array (corrupted/hand-edited storage,
-    // or a future format change) must still fail safe here rather than
-    // throwing when `collapsedChannels` is built from this below — a
-    // storage problem must never break the whole page, only the
-    // remembered preference.
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    // Private browsing / storage disabled, or a corrupt stored value: fail
-    // safe to no collapsed channels rather than throwing.
-    return [];
-  }
+  const parsed = readJSON(COLLAPSED_CHANNELS_STORAGE_KEY, []);
+  // A value that parses but isn't an array (corrupted/hand-edited storage,
+  // or a future format change) must still fail safe here rather than
+  // throwing when `collapsedChannels` is built from this below — a
+  // storage problem must never break the whole page, only the
+  // remembered preference. This check stays here rather than in
+  // safe-storage.js — it's this call site's own shape expectation, not a
+  // general JSON-storage concern.
+  return Array.isArray(parsed) ? parsed : [];
 }
 
 function persistCollapsedChannels(channels) {
-  try {
-    localStorage.setItem(COLLAPSED_CHANNELS_STORAGE_KEY, JSON.stringify(channels));
-  } catch {
-    // Nothing more we can do if storage is unavailable; collapse/expand
-    // still works for this page view, it just won't be remembered next
-    // visit.
-  }
+  writeJSON(COLLAPSED_CHANNELS_STORAGE_KEY, channels);
 }
 
 function isChannelCollapsed(channel) {
@@ -123,29 +112,15 @@ function expandAllGroups() {
 }
 
 function readStoredToken() {
-  try {
-    return localStorage.getItem(STORAGE_KEY);
-  } catch {
-    // Private browsing / storage disabled: fail safe to no stored token.
-    return null;
-  }
+  return readString(STORAGE_KEY, null);
 }
 
 function persistToken(token) {
-  try {
-    localStorage.setItem(STORAGE_KEY, token);
-  } catch {
-    // Nothing more we can do if storage is unavailable; the token still
-    // works for this page view, it just won't be remembered next visit.
-  }
+  writeString(STORAGE_KEY, token);
 }
 
 function clearStoredToken() {
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Nothing more we can do if storage is unavailable.
-  }
+  remove(STORAGE_KEY);
 }
 
 function showStatus(text) {
