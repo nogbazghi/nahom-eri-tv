@@ -1,7 +1,7 @@
 // Real GitHub REST API client, scoped to this one repo (spec #105's
 // "Reviewer / auth" decision: a fine-grained PAT scoped to just this
 // repository, kept in the browser, no backend service). Implements the
-// {listOpenPulls, listDirectory, getFileContent} shape curation-review-data.js
+// {listOpenPulls, getFileContent} shape curation-review-data.js
 // calls, plus the {getFileSha, updateFile, mergePull} shape
 // curation-review-writeback.js calls — untested glue, same role as
 // favorites-ui.js/i18n-ui.js, verified by running the page against a real
@@ -63,21 +63,6 @@ export function createGithubClient(token) {
         headSha: pr.head.sha,
         htmlUrl: pr.html_url,
       }));
-    },
-
-    // Returns [] rather than throwing when the directory doesn't exist on
-    // this branch (e.g. a removals-only run left .pending empty) — the
-    // caller treats that the same as "no candidates", not an error.
-    async listDirectory(ref, path) {
-      try {
-        const entries = await request(`/contents/${path}?ref=${ref}`);
-        return entries.map((entry) => entry.name);
-      } catch (error) {
-        if (error instanceof GithubApiError && error.status === 404) {
-          return [];
-        }
-        throw error;
-      }
     },
 
     async getFileContent(ref, path) {

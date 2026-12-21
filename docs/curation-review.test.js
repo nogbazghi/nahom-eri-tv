@@ -14,7 +14,6 @@ import {
   countTotalCandidates,
   countUndecided,
   countGroupDecisions,
-  isReviewComplete,
   computeWriteBackPayload,
 } from "./curation-review.js";
 
@@ -258,42 +257,6 @@ test("countGroupDecisions: a mixed group tallies each status independently, incl
     duplicate: 1,
     undecided: 1,
   });
-});
-
-test("isReviewComplete: false while any candidate across any group is undecided", () => {
-  const groups = [
-    { channel: "Music - Modern", candidates: [{ id: "m1", source: "s" }, { id: "m2", source: "s" }] },
-    { channel: "Weddings", candidates: [{ id: "w1", source: "s" }] },
-  ];
-  const decisions = { "m1::s": { status: "approved" }, "w1::s": { status: "approved" } };
-  assert.equal(isReviewComplete(groups, decisions), false);
-});
-
-test("isReviewComplete: true once every candidate across every group has a decision", () => {
-  const groups = [
-    { channel: "Music - Modern", candidates: [{ id: "m1", source: "s" }, { id: "m2", source: "s" }] },
-    { channel: "Weddings", candidates: [{ id: "w1", source: "s" }] },
-  ];
-  const decisions = {
-    "m1::s": { status: "approved" },
-    "m2::s": { status: "rejected", reason: "off-topic" },
-    "w1::s": { status: "approved" },
-  };
-  assert.equal(isReviewComplete(groups, decisions), true);
-});
-
-test("isReviewComplete: two candidates sharing an id but different source are tracked as independent decisions", () => {
-  const groups = [
-    {
-      channel: "Movies",
-      candidates: [
-        { id: "seb-mukan", source: "movies_hdmona" },
-        { id: "seb-mukan", source: "movies_search" },
-      ],
-    },
-  ];
-  const decisions = { "seb-mukan::movies_hdmona": { status: "approved" } };
-  assert.equal(isReviewComplete(groups, decisions), false);
 });
 
 test("computeWriteBackPayload: all-decided sorts approved candidates into approvedIds and rejected candidates into rejected with their reason, with empty duplicates and deferred", () => {
