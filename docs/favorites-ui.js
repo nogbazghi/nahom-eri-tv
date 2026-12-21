@@ -7,28 +7,16 @@
 // — verified by running the app.
 import { toggleFavorite, isFavorite, visibleFavorites } from "./favorites.js";
 import { t } from "./i18n-ui.js";
+import { readJSON, writeJSON } from "./safe-storage.js";
 
 const STORAGE_KEY = "eriTvFavorites";
 
 function readFavorites() {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    return stored ? JSON.parse(stored) : [];
-  } catch {
-    // Private browsing / storage disabled, or a corrupt stored value: fail
-    // safe to no favorites rather than throwing.
-    return [];
-  }
+  return readJSON(STORAGE_KEY, []);
 }
 
 function persistFavorites(favorites) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(favorites));
-  } catch {
-    // Nothing more we can do if storage is unavailable; the toggle still
-    // reflects the current state for this page view, it just won't be
-    // remembered next visit.
-  }
+  writeJSON(STORAGE_KEY, favorites);
 }
 
 let favorites = readFavorites();
@@ -42,9 +30,10 @@ export function getFavorites() {
 
 // Drops any stored favorite that no longer matches a current channel name
 // (renamed/removed by curation) and re-persists if that changed anything —
-// called once per successful lineup load (app.js's loadLineup()) so a stale
-// entry doesn't linger in storage indefinitely, on top of renderGuide()'s own
-// per-render filtering (ticket #93, part of #89).
+// called once per successful lineup load (app.js's onLineupData(), via
+// lineup-loader.js) so a stale entry doesn't linger in storage indefinitely,
+// on top of renderGuide()'s own per-render filtering (ticket #93, part of
+// #89).
 export function pruneFavorites(channelNames) {
   const pruned = visibleFavorites(favorites, channelNames);
   if (pruned.length !== favorites.length) {

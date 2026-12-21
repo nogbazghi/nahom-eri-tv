@@ -17,29 +17,18 @@
 import { translate, otherLanguage, resolveInitialLanguage } from "./i18n.js";
 import { strings as englishStrings } from "./i18n/strings.en.js";
 import { strings as tigrinyaStrings } from "./i18n/strings.ti.js";
+import { readString, writeString } from "./safe-storage.js";
 
 const STORAGE_KEY = "eriTvLanguage";
 
 const STRINGS_BY_LANGUAGE = { en: englishStrings, ti: tigrinyaStrings };
 
 function readStoredLanguage() {
-  try {
-    return localStorage.getItem(STORAGE_KEY);
-  } catch {
-    // Private browsing / storage disabled: fail safe to the default
-    // (English) rather than throwing.
-    return null;
-  }
+  return readString(STORAGE_KEY, null);
 }
 
 function persistLanguage(lang) {
-  try {
-    localStorage.setItem(STORAGE_KEY, lang);
-  } catch {
-    // Nothing more we can do if storage is unavailable; the chosen
-    // language still applies for the current page view, it just won't be
-    // remembered next visit.
-  }
+  writeString(STORAGE_KEY, lang);
 }
 
 let currentLanguage = resolveInitialLanguage(readStoredLanguage());

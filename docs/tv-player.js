@@ -5,10 +5,10 @@
 // beneath an overlay guide. A new module, not a refactor of app.js (spec
 // #187's "new modules, not a refactor" decision): it imports the same
 // shared pure modules app.js already depends on (schedule.js,
-// channel-availability.js, lineup-data.js, offline-message.js, i18n-ui.js,
-// viewership-ui.js) directly, so this screen can never drift out of sync
-// with how a Channel switch/tune is actually computed elsewhere, without
-// touching app.js itself or anything that depends on it unmodified.
+// channel-availability.js, lineup-loader.js, i18n-ui.js, viewership-ui.js)
+// directly, so this screen can never drift out of sync with how a Channel
+// switch/tune is actually computed elsewhere, without touching app.js
+// itself or anything that depends on it unmodified.
 //
 // The Android TV Home screen (ticket #190, docs/tv-home.js) is this
 // screen's entry point: selecting a Channel tile there opens this screen
@@ -24,8 +24,7 @@
 // likewise absent entirely — this is a native TV app's own entry page,
 // never a Cast sender (spec #180) — so there's no cast-sender.js import and
 // no "neritv:channel"/"neritv:cast-session" event wiring to keep in sync.
-import { fetchLineupData } from "./lineup-data.js";
-import { selectLineupMessage } from "./offline-message.js";
+import { watchLineup } from "./lineup-loader.js";
 import { t, onLanguageChange } from "./i18n-ui.js";
 import { channelNowState as channelNowStatePure } from "./schedule.js";
 import { isChannelAvailable } from "./channel-availability.js";
@@ -63,6 +62,9 @@ let lineupEmpty = false;
 let playerStalled = false;
 let playerStallTimeoutId = null;
 
+// Outcome of the most recent lineup-loader.js fetch cycle — "success" or
+// "error". Set from onLineupMessage() below, lineup-loader.js's own status
+// arg (computed once there, as the single source of truth for this).
 let lineupStatus = "success";
 let scheduleMessage = null;
 
@@ -82,18 +84,13 @@ function channelNowState(channelName) {
   return channelNowStatePure(allVideos, schedules, channelName);
 }
 
-// Same never-throws contract as app.js's loadLineup(): a failure is
-// recorded in lineupStatus, never left as an unhandled rejection.
-async function loadLineup() {
-  try {
-    const data = await fetchLineupData();
-    allVideos = data.videos;
-    schedules = data.schedules;
-    channelNames = Object.keys(schedules);
-    lineupStatus = "success";
-  } catch (err) {
-    lineupStatus = "error";
-  }
+// lineup-loader.js's onData hook: fires only on a successful fetch, with
+// the freshly-fetched lineup (see ticket #237, consolidating what used to
+// be this file's own hand-rolled loadLineup()).
+function onLineupData(data) {
+  allVideos = data.videos;
+  schedules = data.schedules;
+  channelNames = Object.keys(schedules);
 }
 
 function renderScheduleMessage() {
@@ -101,17 +98,20 @@ function renderScheduleMessage() {
   scheduleMessageEl.hidden = !scheduleMessage;
 }
 
-// Decides, via the same pure selectLineupMessage() app.js uses, whether
-// the offline/schedule-failure message should replace the player — see
-// tv.css for how #schedule-message is laid out as a full takeover of
-// #player-wrap on this screen, the Player-screen equivalent of app.js's
-// "message replaces the guide" treatment. In practice the Home screen
+// lineup-loader.js's onMessage hook: fires after every fetch cycle, via the
+// same pure selectLineupMessage() app.js uses, deciding whether the
+// offline/schedule-failure message should replace the player — see tv.css
+// for how #schedule-message is laid out as a full takeover of #player-wrap
+// on this screen, the Player-screen equivalent of app.js's "message
+// replaces the guide" treatment. In practice the Home screen
 // (docs/tv-home.js) already fetches the same lineup to build its tile grid
 // and gates tile selection on that succeeding, so this screen's own
 // schedule-failure message is a defense-in-depth fallback for this
 // screen's independent fetch failing on its own, not the common path.
-function applyLineupState() {
-  scheduleMessage = selectLineupMessage({ online: navigator.onLine, status: lineupStatus });
+function onLineupMessage(message, status) {
+  lineupStatus = status;
+
+  scheduleMessage = message;
   renderScheduleMessage();
 
   if (scheduleMessage) return; // nothing to play until this clears
@@ -120,7 +120,8 @@ function applyLineupState() {
 }
 
 // Fires once both halves of this screen's own startup are ready
-// (playerReady, via onPlayerReady; lineupStatus, via loadLineup()) AND a
+// (playerReady, via onPlayerReady; lineupStatus, via lineup-loader.js's
+// onData/onMessage hooks above) AND a
 // Channel has actually been requested — these three gates resolve
 // independently and in any order: the Home screen can dispatch
 // "neritv:open-player" before this screen's own lineup fetch or YouTube
@@ -157,6 +158,27 @@ function closePlayerScreen() {
   playerScreenEl.hidden = true;
   document.dispatchEvent(new CustomEvent("neritv:close-player"));
 }
+
+// Ticket #242 (part of spec #236), ADR-0012's "Android TV" section: the
+// Back-button bridge in android-tv's MainActivity.kt used to reach directly
+// into this screen's DOM (querying #tv-player-screen's `hidden` state via a
+// raw evaluateJavascript string) to decide whether to close the Player
+// screen or fall through to Android's default Back behavior. That left the
+// native/web contract pinned to this module's own markup, free to change
+// out from under it with no compiler or test signal.
+//
+// window.NahomEriTV is this codebase's first window.* bridge namespace —
+// deliberately a plain named function, not another "neritv:*" document
+// event: the native side needs a synchronous return value (was the Player
+// screen open) to decide its own fallback behavior, which a fire-and-forget
+// event pair can't give it.
+window.NahomEriTV = {
+  closePlayerIfOpen() {
+    const wasOpen = !playerScreenEl.hidden;
+    if (wasOpen) closePlayerScreen();
+    return wasOpen;
+  },
+};
 
 function setBadge({ num, name, title }) {
   badgeNum.textContent = num;
@@ -433,10 +455,6 @@ AUTOPLAY_GESTURE_EVENTS.forEach((type) =>
   document.addEventListener(type, revealBadgeOnGesture)
 );
 
-// Auto-recovery: when connectivity returns, reload the schedule with no
-// manual refresh required — same as app.js.
-window.addEventListener("online", () => {
-  loadLineup().then(applyLineupState);
-});
-
-loadLineup().then(applyLineupState);
+// Fetches the lineup, decides the offline/error message, and auto-recovers
+// on the browser's "online" event — same as app.js, via lineup-loader.js.
+watchLineup({ onData: onLineupData, onMessage: onLineupMessage });

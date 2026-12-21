@@ -76,8 +76,12 @@ _Avoid_: Native app (implies a rebuild; these reuse the existing web codebase as
 A viewer's own marking of a Channel for quick return, kept only in that browser/device's storage (nothing is synced or shared). Favoriting doesn't reorganize the guide — it only pins the channel into its own section for faster access. Applies to Channel rows only; a Live event row is too short-lived to be worth favoriting. How a viewer marks one varies by platform: phone/web's per-row star button vs. Android TV's long-press gesture — see Favorite toggle (TV).
 _Avoid_: Bookmark (already used elsewhere for the channel-in-URL shareability behavior, a different concept), Pin, Star (these name the UI affordance, not the concept)
 
+**Guide section**:
+One of the three fixed, ordered groups — Live events, Favorites, full channel list — that both the Guide and the Home screen (TV) arrange their Channel rows/tiles into, in that order. A Guide section that would otherwise be empty (no Live events, no Favorites yet) is omitted rather than shown with nothing in it.
+_Avoid_: Guide group, list section (doesn't convey the fixed three-part ordering, or that it's shared between two different screens)
+
 **Favorites section**:
-The guide section listing a viewer's Favorites, positioned below Live event rows but above the full channel list. Hidden entirely until the viewer has favorited at least one channel; a favorited channel still appears in its normal place in the full list as well.
+The middle **Guide section** — positioned below Live event rows but above the full channel list — listing a viewer's Favorites. Hidden entirely until the viewer has favorited at least one channel; a favorited channel still appears in its normal place in the full list as well.
 _Avoid_: Favorites row (it's a section that can hold several rows, not a single row)
 
 **Movie**:

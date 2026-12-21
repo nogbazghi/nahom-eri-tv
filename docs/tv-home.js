@@ -6,9 +6,10 @@
 // selection. A new module, not a refactor of app.js (spec #187's "new
 // modules, not a refactor" decision): it imports the same shared pure
 // modules app.js already depends on (lineup-data.js, schedule.js,
-// channel-availability.js, live-events.js, favorites.js/favorites-ui.js,
-// i18n-ui.js) directly, so this screen can never drift out of sync with how
-// the guide computes the same things, without touching app.js itself.
+// channel-availability.js, favorites.js/favorites-ui.js, i18n-ui.js,
+// guide-sections.js) directly, so this screen can never drift out of sync
+// with how the guide computes the same things, without touching app.js
+// itself.
 //
 // This screen and tv-player.js deliberately never import each other — see
 // tv-player.js's own module comment for the "neritv:open-player"/
@@ -25,15 +26,14 @@
 // preview clip — only activation (Enter/click) is a no-op, which falls out
 // naturally below from a Live event tile simply having no data-channel for
 // onActivate to act on.
-import { fetchLineupData } from "./lineup-data.js";
-import { selectLineupMessage } from "./offline-message.js";
+import { watchLineup } from "./lineup-loader.js";
 import { t, onLanguageChange } from "./i18n-ui.js";
 import { channelNowState as channelNowStatePure } from "./schedule.js";
 import { isChannelAvailable } from "./channel-availability.js";
 import { createGridNav, createListNav } from "./nav.js";
-import { visibleLiveEvents } from "./live-events.js";
 import { getFavorites, pruneFavorites, toggleFavoriteState } from "./favorites-ui.js";
-import { visibleFavorites, isFavorite } from "./favorites.js";
+import { isFavorite } from "./favorites.js";
+import { buildGuideSections } from "./guide-sections.js";
 import { wireVoiceNoteControl, refreshVoiceNoteControlLabel } from "./tv-voice-note-ui.js";
 // Ticket #233 (part of spec #231): side-effect-only import — installs
 // window.onerror and the native-bridge hook (window.__neritvReportWebViewLoadFailure)
@@ -73,6 +73,9 @@ let allVideos = [];
 let schedules = {};
 let channelNames = [];
 let liveEvents = [];
+// Outcome of the most recent lineup-loader.js fetch cycle — "success" or
+// "error". Set from onLineupMessage() below, lineup-loader.js's own status
+// arg (computed once there, as the single source of truth for this).
 let lineupStatus = "success";
 let scheduleMessage = null;
 
@@ -100,20 +103,15 @@ function thumbnailUrl(videoId) {
   return `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
 }
 
-// Same never-throws contract as app.js's loadLineup(): a failure is
-// recorded in lineupStatus, never left as an unhandled rejection.
-async function loadLineup() {
-  try {
-    const data = await fetchLineupData();
-    allVideos = data.videos;
-    schedules = data.schedules;
-    channelNames = Object.keys(schedules);
-    liveEvents = data.liveEvents;
-    pruneFavorites(channelNames);
-    lineupStatus = "success";
-  } catch (err) {
-    lineupStatus = "error";
-  }
+// lineup-loader.js's onData hook: fires only on a successful fetch, with
+// the freshly-fetched lineup (see ticket #237, consolidating what used to
+// be this file's own hand-rolled loadLineup()).
+function onLineupData(data) {
+  allVideos = data.videos;
+  schedules = data.schedules;
+  channelNames = Object.keys(schedules);
+  liveEvents = data.liveEvents;
+  pruneFavorites(channelNames);
 }
 
 function renderHomeMessage() {
@@ -121,12 +119,15 @@ function renderHomeMessage() {
   homeMessageEl.hidden = !scheduleMessage;
 }
 
-// Decides, via the same pure selectLineupMessage() app.js uses, whether the
+// lineup-loader.js's onMessage hook: fires after every fetch cycle, via the
+// same pure selectLineupMessage() app.js uses, deciding whether the
 // offline/schedule-failure message should replace the tile grid (spec
 // #187's user story #16 — this screen, not the Player screen, owns that
 // message now that it's the real entry point).
-function applyLineupState() {
-  scheduleMessage = selectLineupMessage({ online: navigator.onLine, status: lineupStatus });
+function onLineupMessage(message, status) {
+  lineupStatus = status;
+
+  scheduleMessage = message;
   renderHomeMessage();
 
   if (scheduleMessage) return; // nothing to browse until this clears
@@ -404,25 +405,27 @@ function buildGroup(heading, tiles, { isFavoritesSection = false } = {}) {
 // Live events → Favorites → full Channel list, matching renderGuide()'s
 // exact section order (and, within the full list, channelNames' existing
 // Object.keys(schedules) order) — ticket #190's own requirement that
-// channels not appear to randomly reshuffle between platforms.
+// channels not appear to randomly reshuffle between platforms. The ordering
+// decision itself is shared with app.js via guide-sections.js (ticket #243)
+// — only the tile-building below is this screen's own.
 function renderHome() {
   gridEl.innerHTML = "";
   gridNav.reset();
 
   const nowMs = Date.now();
-  const events = visibleLiveEvents(liveEvents, nowMs);
-  if (events.length > 0) {
-    gridEl.appendChild(buildGroup(t("liveEventsSectionLabel"), events.map(buildLiveEventTile)));
-  }
+  const sections = buildGuideSections(liveEvents, nowMs, getFavorites(), channelNames);
 
-  const favoriteNames = visibleFavorites(getFavorites(), channelNames);
-  if (favoriteNames.length > 0) {
-    gridEl.appendChild(
-      buildGroup(t("favoritesSectionLabel"), favoriteNames.map(buildChannelTile), { isFavoritesSection: true }),
-    );
-  }
-
-  gridEl.appendChild(buildGroup(t("channelsSectionLabel"), channelNames.map(buildChannelTile)));
+  sections.forEach((section) => {
+    if (section.kind === "liveEvents") {
+      gridEl.appendChild(buildGroup(t("liveEventsSectionLabel"), section.items.map(buildLiveEventTile)));
+    } else if (section.kind === "favorites") {
+      gridEl.appendChild(
+        buildGroup(t("favoritesSectionLabel"), section.items.map(buildChannelTile), { isFavoritesSection: true }),
+      );
+    } else if (section.kind === "channels") {
+      gridEl.appendChild(buildGroup(t("channelsSectionLabel"), section.items.map(buildChannelTile)));
+    }
+  });
 
   // Excludes the Favorites-section copy specifically, never just the first
   // match: every channel always has exactly one full-list copy, the one
@@ -607,10 +610,6 @@ function refreshChromeLanguage() {
 
 onLanguageChange(refreshChromeLanguage);
 
-// Auto-recovery: when connectivity returns, reload the schedule with no
-// manual refresh required — same as app.js.
-window.addEventListener("online", () => {
-  loadLineup().then(applyLineupState);
-});
-
-loadLineup().then(applyLineupState);
+// Fetches the lineup, decides the offline/error message, and auto-recovers
+// on the browser's "online" event — same as app.js, via lineup-loader.js.
+watchLineup({ onData: onLineupData, onMessage: onLineupMessage });
