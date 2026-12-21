@@ -109,12 +109,26 @@ _Avoid_: Long-press (names the gesture only, not the feature it triggers), Star 
 ### Viewership
 
 **Viewership count**:
-A Channel's weekly tally of real watches, counted anonymously with no per-viewer or per-session identifier — one per sustained playback of that channel, not per row selection. Used only to prioritize curation effort; never shown to viewers. See [ADR-0014](./docs/adr/0014-first-party-anonymous-viewership-counting-for-curation.md).
-_Avoid_: View count (ambiguous with YouTube's own per-video metric, which counts plays anywhere a video is embedded, not just inside this app), Analytics (implies broader tracking than this narrow signal)
+A Channel's weekly tally of real watches, counted anonymously with no per-viewer or per-session identifier — one per sustained playback of that channel, not per row selection. Tracked separately per platform (web vs. Android TV), not merged into one cross-platform figure. Used only to prioritize curation effort; never shown to viewers. See [ADR-0014](./docs/adr/0014-first-party-anonymous-viewership-counting-for-curation.md), [ADR-0027](./docs/adr/0027-tv-app-health-signal-and-platform-tagged-viewership-on-analytics-engine.md).
+_Avoid_: View count (ambiguous with YouTube's own per-video metric, which counts plays anywhere a video is embedded, not just inside this app), Analytics (implies broader tracking than this narrow signal — see Site analytics for the one place that term does apply)
 
 **Viewership snapshot**:
-The weekly git-committed file recording each Channel's Viewership count for that week, written alongside the existing curation run rather than served as part of the live site or shown on any dashboard.
+The weekly git-committed file recording each Channel's Viewership count (per platform) for that week, written alongside the existing curation run rather than served as part of the live site or shown on any dashboard.
 _Avoid_: Analytics dashboard (there isn't one — the committed file is read directly)
+
+### Observability
+
+**TV app health signal**:
+An anonymous, aggregate-only weekly count of two things going wrong on the Android TV app: a WebView load failure (the hosted page fails to load) and a JS error (an uncaught script error in the loaded page). No stack trace, device identifier, or session/user identifier of any kind is recorded — only that one of these two things happened, and how many times. Each occurrence is deduped client-side (first occurrence per app load, per error type) before it's ever reported, the same noise-filtering spirit as Viewership count's sustained-playback threshold. See [ADR-0027](./docs/adr/0027-tv-app-health-signal-and-platform-tagged-viewership-on-analytics-engine.md).
+_Avoid_: Crash report (overstates what's captured — there's no native crash/ANR handling, only WebView load failures and in-page JS errors), Error tracking (implies the per-incident identifying detail — stack traces, device info — this signal explicitly excludes)
+
+**TV app health snapshot**:
+The weekly git-committed file recording the TV app health signal's counts for that week, parallel to the Viewership snapshot and kept separate from the curation pipeline's own operational health (tracked in GitHub issue #70) — a different domain.
+_Avoid_: Pipeline health (names the curation pipeline's own run health, not the shipped app's health)
+
+**Site analytics**:
+General site-traffic visibility — page views, referrers, countries, device/browser mix — across both web and Android TV, via Cloudflare Web Analytics. Unlike every other signal in this project, this one is genuinely third-party: it reaches Cloudflare's own analytics product directly from the viewer's browser, not this project's own Worker. See [ADR-0028](./docs/adr/0028-cloudflare-web-analytics-for-site-traffic-visibility.md).
+_Avoid_: Analytics (too generic — this project also has Viewership count and TV app health signal, both deliberately narrower and first-party; use the full term to keep them distinct)
 
 ## Curation review
 
