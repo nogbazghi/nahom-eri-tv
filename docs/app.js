@@ -7,9 +7,8 @@ import {
 } from "./schedule.js";
 import { isChannelAvailable } from "./channel-availability.js";
 import { createListNav } from "./nav.js";
-import { visibleLiveEvents } from "./live-events.js";
 import { createFavoriteToggle, getFavorites, pruneFavorites } from "./favorites-ui.js";
-import { visibleFavorites } from "./favorites.js";
+import { buildGuideSections } from "./guide-sections.js";
 import {
   setPlatform,
   retuneWatchTracking,
@@ -554,17 +553,20 @@ function renderGuide() {
   guideNav.reset();
 
   const nowMs = Date.now();
-  visibleLiveEvents(liveEvents, nowMs).forEach((event) => {
-    guideRows.appendChild(renderLiveEventRow(event, nowMs));
-  });
+  const sections = buildGuideSections(liveEvents, nowMs, getFavorites(), channelNames);
 
-  const favoriteNames = visibleFavorites(getFavorites(), channelNames);
-  if (favoriteNames.length > 0) {
-    guideRows.appendChild(buildFavoritesSection(favoriteNames));
-  }
-
-  channelNames.forEach((name) => {
-    guideRows.appendChild(buildChannelRow(name));
+  sections.forEach((section) => {
+    if (section.kind === "liveEvents") {
+      section.items.forEach((event) => {
+        guideRows.appendChild(renderLiveEventRow(event, nowMs));
+      });
+    } else if (section.kind === "favorites") {
+      guideRows.appendChild(buildFavoritesSection(section.items));
+    } else if (section.kind === "channels") {
+      section.items.forEach((name) => {
+        guideRows.appendChild(buildChannelRow(name));
+      });
+    }
   });
 }
 
