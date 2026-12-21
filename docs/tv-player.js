@@ -30,10 +30,16 @@ import { t, onLanguageChange } from "./i18n-ui.js";
 import { channelNowState as channelNowStatePure } from "./schedule.js";
 import { isChannelAvailable } from "./channel-availability.js";
 import {
+  setPlatform,
   retuneWatchTracking,
   notePlaybackPlaying,
   notePlaybackInterrupted,
 } from "./viewership-ui.js";
+
+// Android TV's own entry point (as opposed to app.js, the regular web
+// entry) — set once, at module load, per ADR-0027/ticket #232, so
+// viewership-ui.js's beacon can tell TV watches from web watches.
+setPlatform("tv");
 
 let allVideos = [];
 let schedules = {};

@@ -128,7 +128,28 @@ class MainActivity : ComponentActivity() {
         // links, the YouTube iframe's own internal navigation) instead of
         // the default behavior of handing URLs off to an external browser
         // Activity — there is no external browser UX on a TV to hand off to.
-        webView.webViewClient = WebViewClient()
+        //
+        // Ticket #233 (part of spec #231, ADR-0027): the one override this
+        // subclass adds is onReceivedError, bridging a WebView load failure
+        // into docs/tv-health-ui.js's own dedupe/reporting logic via the
+        // same evaluateJavascript mechanism playerAwareBackCallback already
+        // uses above — kept deliberately minimal (just invoke the JS hook)
+        // so the actual reporting/dedup/network logic lives in exactly one
+        // place (JS, shared with the "js_error" failure type) rather than
+        // being duplicated natively. Untested, like the rest of this file —
+        // no Kotlin test infrastructure exists in this repo (see the
+        // ticket's own testing decisions).
+        webView.webViewClient = object : WebViewClient() {
+            override fun onReceivedError(
+                view: WebView,
+                errorCode: Int,
+                description: String?,
+                failingUrl: String?,
+            ) {
+                super.onReceivedError(view, errorCode, description, failingUrl)
+                view.evaluateJavascript(REPORT_WEBVIEW_LOAD_FAILURE_JS, null)
+            }
+        }
         // Lets Chromium's media-permission prompts (e.g. for the YouTube
         // iframe) resolve automatically instead of silently doing nothing,
         // since there's no on-TV browser chrome to show a permission UI in —
@@ -310,6 +331,22 @@ class MainActivity : ComponentActivity() {
                     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
                 }
                 return wasOpen;
+            })();
+        """
+
+        // Ticket #233 (part of spec #231): invokes the global hook
+        // docs/tv-health-ui.js installs as window.__neritvReportWebViewLoadFailure
+        // — guarded by `typeof` since onReceivedError can in principle fire
+        // before that module has finished loading/running (e.g. the very
+        // page load that's failing is the one that would have defined it).
+        // The two sides (this string, and tv-health-ui.js's own global name)
+        // must agree exactly; there's no other bridge to keep them in sync
+        // automatically.
+        const val REPORT_WEBVIEW_LOAD_FAILURE_JS = """
+            (function() {
+                if (typeof window.__neritvReportWebViewLoadFailure === 'function') {
+                    window.__neritvReportWebViewLoadFailure();
+                }
             })();
         """
     }

@@ -2,9 +2,18 @@ name = "nahom-eri-tv-watch-counter"
 main = "watch-counter.js"
 compatibility_date = "2024-11-01"
 
-kv_namespaces = [
-  { binding = "WATCH_COUNTS", id = "1676424e388d430eb871d19a21d5994c" }
-]
+[[analytics_engine_datasets]]
+binding = "VIEWERSHIP_ANALYTICS"
+dataset = "nahom_eri_tv_viewership"
+
+# Ticket #233 (part of spec #231, ADR-0027): the TV app health signal's own
+# dataset, isolated from viewership's own dataset above so a spike in error
+# volume can never compete with or suppress viewership writes. No separate
+# provisioning step — the dataset is created implicitly on first write (see
+# worker/README.md).
+[[analytics_engine_datasets]]
+binding = "TV_HEALTH"
+dataset = "nahom_eri_tv_tv_health"
 
 [vars]
 ALLOWED_ORIGIN = "https://nogbazghi.github.io"

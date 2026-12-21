@@ -82,6 +82,35 @@ def load_channel_display_names(path=CHANNELS_FILE):
     return sorted({entry["display_name"] for entry in config.values()})
 
 
+def iso_week_key(date):
+    """The same ISO 8601 (year, week) label the old KV-era viewership
+    snapshots used — Python's date.isocalendar() implements the ISO 8601
+    week-numbering rule directly, so this just formats it to
+    "<year>-W<week>" for a snapshot's filename/`week` field. Shared by
+    export_weekly_snapshot.py (continuity with prior weeks' snapshots even
+    though the storage backend underneath has changed) and
+    export_tv_health_snapshot.py (so both signals' snapshots are keyed the
+    same way). `date` must be UTC-aware."""
+    year, week, _ = date.isocalendar()
+    return f"{year}-W{week:02d}"
+
+
+def write_snapshot(snapshot, out_dir):
+    """Writes {out_dir}/{week}.json — never under docs/, so a snapshot is
+    never served as part of the live GitHub Pages site. Shared by
+    export_weekly_snapshot.py and export_tv_health_snapshot.py; each keeps
+    its own snapshots under a separate directory (curation/viewership/ vs
+    curation/tv-health/ — see ADR-0027's "keep volume fully isolated"), so
+    out_dir has no default here — every caller passes its own."""
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / f"{snapshot['week']}.json"
+    with path.open("w") as f:
+        json.dump(snapshot, f, indent=2)
+        f.write("\n")
+    return path
+
+
 def load_jobs_list(path=JOBS_FILE):
     """Parse jobs.yaml, return the list of script filenames."""
     with Path(path).open() as f:

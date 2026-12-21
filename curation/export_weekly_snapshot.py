@@ -1,12 +1,13 @@
-"""Weekly export: reads this week's per-channel watch counts from the
-Cloudflare Worker's KV store (ticket #114) and writes a committed JSON
-snapshot under curation/viewership/ — never under docs/, so it's never
-served as part of the live GitHub Pages site (ticket #116, part of #113).
+"""Weekly export: reads this week's per-channel, per-platform watch counts
+from the Worker's Analytics Engine dataset (ticket #114/#115) and writes a
+committed JSON snapshot under curation/viewership/ — never under docs/, so
+it's never served as part of the live GitHub Pages site (ticket #116, part
+of #113; migrated off the Workers KV REST API onto the Analytics Engine SQL
+API, and given a platform dimension, by ADR-0027/ticket #232).
 
 Usage:
     export CF_ACCOUNT_ID=...
-    export CF_KV_NAMESPACE_ID=...
-    export CF_API_TOKEN=...
+    export CF_ANALYTICS_API_TOKEN=...
     python export_weekly_snapshot.py            # from curation/
     python curation/export_weekly_snapshot.py   # from the repo root
 """
@@ -15,106 +16,109 @@ import datetime
 import json
 import os
 import sys
-import urllib.error
-import urllib.parse
 import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import pipeline  # noqa: E402
+from pipeline import iso_week_key, write_snapshot  # noqa: E402
 
 OUTPUT_DIR = Path(__file__).resolve().parent / "viewership"
 
-KV_READ_URL = (
-    "https://api.cloudflare.com/client/v4/accounts/{account_id}"
-    "/storage/kv/namespaces/{namespace_id}/values/{key}"
-)
+ANALYTICS_SQL_URL = "https://api.cloudflare.com/client/v4/accounts/{account_id}/analytics_engine/sql"
+
+# worker/wrangler.toml's analytics_engine_datasets `dataset` name for the
+# viewership signal (a distinct dataset from the separate TV app health
+# signal's — see ADR-0027's "keep volume fully isolated").
+VIEWERSHIP_DATASET = "nahom_eri_tv_viewership"
+
+# The fixed platform allow-list, matching worker/watch-counter.js's
+# KNOWN_PLATFORMS — every known channel's snapshot entry always has both
+# keys, a platform with zero watches defaulting to 0 (same zero-watch
+# behavior the old bare-integer shape had).
+PLATFORMS = ("web", "tv")
 
 
-def iso_week_key(date):
-    """The same ISO 8601 (year, week) key worker/watch-counter.js's
-    isoWeekKey() computes — Python's date.isocalendar() implements the
-    same ISO 8601 week-numbering rule directly, so this just formats it to
-    match the Worker's "<year>-W<week>" string. `date` must be UTC-aware,
-    matching the Worker's use of Date.UTC."""
-    year, week, _ = date.isocalendar()
-    return f"{year}-W{week:02d}"
+def week_start_utc(now):
+    """The UTC midnight of the Monday that starts `now`'s ISO week. Workers
+    Analytics Engine has no week-keyed row to read the way Workers KV did —
+    every data point is just timestamped — so this is the lower bound the
+    SQL query filters on instead, scoping the result to "this ISO week"
+    exactly the way the old per-week KV key did. `now` must be UTC-aware."""
+    monday = now.date() - datetime.timedelta(days=now.isoweekday() - 1)
+    return datetime.datetime.combine(monday, datetime.time.min, tzinfo=datetime.timezone.utc)
 
 
-def watch_count_key(channel_id, week):
-    """Matches worker/watch-counter.js's watchCountKey() — the Worker and
-    this export must agree on the KV key shape or the export reads the
-    wrong (or no) key."""
-    return f"{channel_id}:{week}"
+def build_viewership_sql(week_start):
+    """Pure — the Analytics Engine SQL query text grouping this week's watch
+    data points by channel and platform. `_sample_interval`-weights the sum
+    per Analytics Engine's own documented convention for aggregating a
+    sampled dataset (worker/watch-counter.js's watchDataPoint() writes a
+    bare `1` as double1 per watch)."""
+    timestamp = week_start.strftime("%Y-%m-%d %H:%M:%S")
+    return (
+        "SELECT blob1 AS channel, blob2 AS platform, "
+        "SUM(_sample_interval * double1) AS watches "
+        f"FROM {VIEWERSHIP_DATASET} "
+        f"WHERE timestamp >= toDateTime('{timestamp}') "
+        "GROUP BY channel, platform"
+    )
 
 
-def build_snapshot(raw_counts, known_channels, week, generated_at):
-    """Pure — no API calls, no I/O. Given raw per-channel counts (as read
-    from KV; a channel with zero watches this week never got a KV key
-    written at all, so it's simply absent from raw_counts — see
-    watch-counter.js's recordWatch) and the full known-channel list (from
-    channels.yaml), produces the snapshot JSON content: every known
-    channel present, defaulting an absent one to 0, sorted for a stable
-    diff."""
-    channels = {channel_id: raw_counts.get(channel_id, 0) for channel_id in sorted(known_channels)}
+def rows_to_counts(rows):
+    """Pure — {(channel, platform): count} from the Analytics Engine SQL
+    API's `data` rows (each a dict keyed by the SQL's own column aliases)."""
+    return {(row["channel"], row["platform"]): int(row["watches"]) for row in rows}
+
+
+def build_snapshot(raw_counts, known_channels, week, generated_at, platforms=PLATFORMS):
+    """Pure — no API calls, no I/O. Given raw per-(channel, platform) counts
+    (as read from Analytics Engine; a channel/platform combo with zero
+    watches this week never produced a GROUP BY row at all, so it's simply
+    absent from raw_counts) and the full known-channel list (from
+    channels.yaml), produces the snapshot JSON content: every known channel
+    present with both platforms, defaulting an absent one to 0, sorted for a
+    stable diff."""
+    channels = {
+        channel_id: {platform: raw_counts.get((channel_id, platform), 0) for platform in platforms}
+        for channel_id in sorted(known_channels)
+    }
     return {"week": week, "generated_at": generated_at, "channels": channels}
 
 
-def fetch_all_counts(known_channels, week, *, account_id, namespace_id, api_token, fetch_fn):
-    """Read this week's count for every known channel via fetch_fn (the
-    real, untested fetch_channel_count in production; injectable for
-    testing). Omits a channel entirely from the result if fetch_fn
-    returns None for it (no KV key yet) — build_snapshot is what fills
-    that in as 0."""
-    counts = {}
-    for channel_id in known_channels:
-        count = fetch_fn(channel_id, week, account_id=account_id, namespace_id=namespace_id, api_token=api_token)
-        if count is not None:
-            counts[channel_id] = count
-    return counts
+def fetch_viewership_counts(week_start, *, account_id, api_token, query_fn):
+    """Reads this week's channel/platform counts via query_fn (the real,
+    untested query_analytics_engine in production; injectable for testing).
+    Returns the {(channel, platform): count} dict build_snapshot expects —
+    a channel/platform combo with zero watches is simply absent, same as
+    the old per-channel fetch_channel_count's None-when-absent behavior."""
+    sql = build_viewership_sql(week_start)
+    response = query_fn(sql, account_id=account_id, api_token=api_token)
+    return rows_to_counts(response.get("data", []))
 
 
-def fetch_channel_count(channel_id, week, *, account_id, namespace_id, api_token):
-    """Thin IO glue, deliberately untested — the real Cloudflare API call
-    itself (same philosophy as pipeline.fetch_video_metadata and
-    discover.py's search_videos). Returns None if the key has no value yet
-    (a channel with zero watches this week never got a KV key written at
-    all — see watch-counter.js's recordWatch), the count otherwise."""
-    key = watch_count_key(channel_id, week)
-    url = KV_READ_URL.format(
-        account_id=account_id,
-        namespace_id=namespace_id,
-        key=urllib.parse.quote(key, safe=""),
+def query_analytics_engine(sql, *, account_id, api_token):
+    """Thin IO glue, deliberately untested — the real Cloudflare Analytics
+    Engine SQL API call itself (same philosophy as pipeline.fetch_video_metadata
+    and discover.py's search_videos). The SQL API takes the raw query text as
+    the POST body, not a JSON-wrapped payload."""
+    url = ANALYTICS_SQL_URL.format(account_id=account_id)
+    request = urllib.request.Request(
+        url,
+        data=sql.encode("utf-8"),
+        headers={"Authorization": f"Bearer {api_token}"},
+        method="POST",
     )
-    request = urllib.request.Request(url, headers={"Authorization": f"Bearer {api_token}"})
-    try:
-        with urllib.request.urlopen(request) as response:
-            return int(response.read().decode().strip())
-    except urllib.error.HTTPError as error:
-        if error.code == 404:
-            return None
-        raise
-
-
-def write_snapshot(snapshot, out_dir=OUTPUT_DIR):
-    """Writes {out_dir}/{week}.json — never under docs/, so it's never
-    served as part of the live GitHub Pages site."""
-    out_dir = Path(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    path = out_dir / f"{snapshot['week']}.json"
-    with path.open("w") as f:
-        json.dump(snapshot, f, indent=2)
-        f.write("\n")
-    return path
+    with urllib.request.urlopen(request) as response:
+        return json.loads(response.read().decode())
 
 
 def main():
     account_id = os.environ.get("CF_ACCOUNT_ID")
-    namespace_id = os.environ.get("CF_KV_NAMESPACE_ID")
-    api_token = os.environ.get("CF_API_TOKEN")
-    if not (account_id and namespace_id and api_token):
-        sys.exit("Set CF_ACCOUNT_ID, CF_KV_NAMESPACE_ID, and CF_API_TOKEN before running this script.")
+    api_token = os.environ.get("CF_ANALYTICS_API_TOKEN")
+    if not (account_id and api_token):
+        sys.exit("Set CF_ACCOUNT_ID and CF_ANALYTICS_API_TOKEN before running this script.")
 
     # Group by Channel (display_name), matching what the Worker validates
     # and keys by — not by curation source key, which would fragment a
@@ -124,17 +128,15 @@ def main():
     now = datetime.datetime.now(datetime.timezone.utc)
     week = iso_week_key(now)
 
-    raw_counts = fetch_all_counts(
-        known_channels,
-        week,
+    raw_counts = fetch_viewership_counts(
+        week_start_utc(now),
         account_id=account_id,
-        namespace_id=namespace_id,
         api_token=api_token,
-        fetch_fn=fetch_channel_count,
+        query_fn=query_analytics_engine,
     )
     snapshot = build_snapshot(raw_counts, known_channels, week, now.isoformat())
-    path = write_snapshot(snapshot)
-    total = sum(snapshot["channels"].values())
+    path = write_snapshot(snapshot, out_dir=OUTPUT_DIR)
+    total = sum(sum(platform_counts.values()) for platform_counts in snapshot["channels"].values())
     print(f"Wrote {path} ({total} total watch(es) across {len(known_channels)} channel(s))")
 
 

@@ -123,6 +123,17 @@ function trackPageErrors(page) {
   return errors;
 }
 
+// ADR-0028's Cloudflare Web Analytics beacon (index.html's own <script defer
+// src="https://static.cloudflareinsights.com/beacon.min.js">) is unreachable
+// from this sandboxed test run — stubbed to a trivial empty response so it
+// neither fails (which trackPageErrors above would catch) nor depends on
+// whether this environment can actually reach Cloudflare's CDN.
+async function routeWebAnalyticsBeacon(page) {
+  await page.route("https://static.cloudflareinsights.com/beacon.min.js", (route) =>
+    route.fulfill({ contentType: "application/javascript", body: "" })
+  );
+}
+
 test("the player is still constructed when the YouTube API becomes ready before app.js has run", async () => {
   const page = await browser.newPage();
   try {
@@ -130,6 +141,7 @@ test("the player is still constructed when the YouTube API becomes ready before 
     await page.route("https://www.youtube.com/iframe_api", (route) =>
       route.fulfill({ contentType: "application/javascript", body: fakeIframeApiSource("immediately") })
     );
+    await routeWebAnalyticsBeacon(page);
     await page.goto(`${baseUrl}/index.html`, { waitUntil: "load" });
 
     await page.waitForFunction(() => window.__playerConstructCount === 1, null, { timeout: 2000 });
@@ -149,6 +161,7 @@ test("the player is constructed exactly once when the YouTube API becomes ready 
     await page.route("https://www.youtube.com/iframe_api", (route) =>
       route.fulfill({ contentType: "application/javascript", body: fakeIframeApiSource("domcontentloaded") })
     );
+    await routeWebAnalyticsBeacon(page);
     await page.goto(`${baseUrl}/index.html`, { waitUntil: "load" });
 
     await page.waitForFunction(() => window.__playerConstructCount === 1, null, { timeout: 2000 });

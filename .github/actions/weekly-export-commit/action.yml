@@ -1,0 +1,75 @@
+name: 'Weekly export and commit'
+description: >
+  Set up Python, install curation's dependencies, run one weekly export
+  script, and commit+push its output directory straight to main if the
+  export produced a change. Shared by weekly-export.yml's export and
+  export-tv-health jobs — only the script and the directory to commit
+  differ between them; see that workflow's own comment for why they stay
+  two separate *jobs* (failure isolation) even though their steps are now
+  this one action. The calling job must check out the repository (with
+  ADMIN_PUSH_TOKEN) itself before this action runs — GitHub Actions can
+  only resolve a local `./`-path action out of an already-checked-out
+  workspace, so that one step can't be folded in here.
+
+inputs:
+  script:
+    description: 'Export script to run, relative to curation/ (e.g. export_weekly_snapshot.py)'
+    required: true
+  commit-dir:
+    description: 'Directory (relative to the repo root) to git add and commit, e.g. curation/viewership/'
+    required: true
+  commit-message:
+    description: 'Commit message to use when the export produced a change'
+    required: true
+  cf-account-id:
+    description: 'Cloudflare account ID for the Analytics Engine SQL API'
+    required: true
+  cf-analytics-api-token:
+    description: 'Cloudflare Analytics API token for the Analytics Engine SQL API'
+    required: true
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.x'
+
+    - name: Install dependencies
+      shell: bash
+      run: pip install -r curation/requirements.txt
+
+    - name: Configure git identity
+      shell: bash
+      run: |
+        git config user.name "github-actions[bot]"
+        git config user.email "github-actions[bot]@users.noreply.github.com"
+
+    - name: Run export script
+      working-directory: curation
+      shell: bash
+      env:
+        CF_ACCOUNT_ID: ${{ inputs.cf-account-id }}
+        CF_ANALYTICS_API_TOKEN: ${{ inputs.cf-analytics-api-token }}
+      run: python3 ${{ inputs.script }}
+
+    - name: Commit snapshot directly to main
+      shell: bash
+      run: |
+        git add ${{ inputs.commit-dir }}
+        if git diff --cached --quiet; then
+          echo "No snapshot changes to commit."
+          exit 0
+        fi
+        git commit -m "${{ inputs.commit-message }}"
+
+        # Rebase before pushing: weekly-export.yml's two jobs share the
+        # same cron trigger as each other and as curate.yml's own direct
+        # push to main — a plain push here could race one of those. Safe
+        # to rebase rather than retry: each export only ever adds its own
+        # new <week>.json file under its own directory, which can't
+        # conflict with any other job's changes.
+        git fetch origin main
+        git rebase origin/main
+        git push origin HEAD:main

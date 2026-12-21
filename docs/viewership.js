@@ -60,9 +60,10 @@ export function markWatchFired(state) {
   return { ...state, firedForTuningId: state.tuningId };
 }
 
-// The entire wire payload — the channel identifier and nothing else, so the
-// "no cookie/fingerprint/session identifier" privacy floor (spec #113) is
-// enforced structurally by this being the only thing that can be sent.
-export function watchBeaconPayload(channelIdentifier) {
-  return { channel: channelIdentifier };
+// The entire wire payload — the channel identifier and platform
+// ("web"/"tv") and nothing else, so the "no cookie/fingerprint/session
+// identifier" privacy floor (spec #113, extended by ADR-0027) is enforced
+// structurally by this being the only thing that can be sent.
+export function watchBeaconPayload(channelIdentifier, platform) {
+  return { channel: channelIdentifier, platform };
 }

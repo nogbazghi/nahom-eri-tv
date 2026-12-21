@@ -127,11 +127,24 @@ async function routeTileMedia(page) {
   );
 }
 
+// ADR-0028's Cloudflare Web Analytics beacon (docs/androidtv.html's own
+// <script defer src="https://static.cloudflareinsights.com/beacon.min.js">)
+// is unreachable from this sandboxed test run, same no-real-network-
+// dependency reasoning as routeTileMedia above — stubbed to a trivial empty
+// response so it neither fails (which `trackPageErrors` would catch) nor
+// depends on whether this environment can actually reach Cloudflare's CDN.
+async function routeWebAnalyticsBeacon(page) {
+  await page.route("https://static.cloudflareinsights.com/beacon.min.js", (route) =>
+    route.fulfill({ contentType: "application/javascript", body: "" })
+  );
+}
+
 async function gotoEntryPage(page) {
   await page.route("https://www.youtube.com/iframe_api", (route) =>
     route.fulfill({ contentType: "application/javascript", body: fakeIframeApiSource() })
   );
   await routeTileMedia(page);
+  await routeWebAnalyticsBeacon(page);
   const response = await page.goto(`${baseUrl}/${ENTRY_PAGE}`, { waitUntil: "load" });
   // Guards every test below against a false pass off a missing/404 page —
   // an absent #cast-button proves nothing if the page itself never loaded.
