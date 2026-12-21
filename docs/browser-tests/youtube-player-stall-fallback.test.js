@@ -121,6 +121,17 @@ function trackPageErrors(page) {
   return errors;
 }
 
+// ADR-0028's Cloudflare Web Analytics beacon (index.html's own <script defer
+// src="https://static.cloudflareinsights.com/beacon.min.js">) is unreachable
+// from this sandboxed test run — stubbed to a trivial empty response so it
+// neither fails (which trackPageErrors above would catch) nor depends on
+// whether this environment can actually reach Cloudflare's CDN.
+async function routeWebAnalyticsBeacon(page) {
+  await page.route("https://static.cloudflareinsights.com/beacon.min.js", (route) =>
+    route.fulfill({ contentType: "application/javascript", body: "" })
+  );
+}
+
 test("the fallback never appears while the player is still within its stall window and comes up normally", async () => {
   const page = await browser.newPage();
   try {
@@ -128,6 +139,7 @@ test("the fallback never appears while the player is still within its stall wind
     await page.route("https://www.youtube.com/iframe_api", (route) =>
       route.fulfill({ contentType: "application/javascript", body: readyImmediatelyIframeApiSource() })
     );
+    await routeWebAnalyticsBeacon(page);
     await page.goto(`${baseUrl}/index.html`, { waitUntil: "load" });
 
     await page.waitForFunction(() => window.__playerConstructCount === 1, null, { timeout: 2000 });
@@ -160,6 +172,7 @@ test("a retry fallback appears when the player never reaches onReady within the 
     await page.route("https://www.youtube.com/iframe_api", (route) =>
       route.fulfill({ contentType: "application/javascript", body: neverReadyIframeApiSource() })
     );
+    await routeWebAnalyticsBeacon(page);
     await page.goto(`${baseUrl}/index.html`, { waitUntil: "load" });
 
     const fallback = page.getByTestId("player-stall-fallback");
@@ -181,6 +194,7 @@ test("tapping retry reloads the page for real, not just a DOM mutation", async (
     await page.route("https://www.youtube.com/iframe_api", (route) =>
       route.fulfill({ contentType: "application/javascript", body: neverReadyIframeApiSource() })
     );
+    await routeWebAnalyticsBeacon(page);
     await page.goto(`${baseUrl}/index.html`, { waitUntil: "load" });
 
     const retryButton = page.getByTestId("player-stall-retry");
