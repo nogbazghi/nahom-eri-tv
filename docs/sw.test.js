@@ -18,6 +18,7 @@ const EXPECTED_SHELL_ASSETS = [
   "style.css",
   "app.js",
   "lineup-data.js",
+  "lineup-loader.js",
   "cast-sender.js",
   "cast-protocol.js",
   "offline-message.js",

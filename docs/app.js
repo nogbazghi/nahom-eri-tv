@@ -1,5 +1,4 @@
-import { selectLineupMessage } from "./offline-message.js";
-import { fetchLineupData } from "./lineup-data.js";
+import { watchLineup } from "./lineup-loader.js";
 import { t, onLanguageChange } from "./i18n-ui.js";
 import {
   currentPosition,
@@ -63,14 +62,23 @@ let playerStalled = false;
 // once it has already fired) so clearing twice is harmless.
 let playerStallTimeoutId = null;
 
-// Outcome of the most recent loadLineup() attempt — "success" or "error".
-// Paired with navigator.onLine by selectLineupMessage() (see
-// offline-message.js) to decide what, if anything, replaces the guide.
+// Outcome of the most recent lineup-loader.js fetch cycle — "success" or
+// "error". Paired with navigator.onLine by selectLineupMessage() (inside
+// lineup-loader.js) to decide what, if anything, replaces the guide. Set
+// from onLineupData()/onLineupMessage() below, lineup-loader.js's own two
+// callback hooks.
 let lineupStatus = "success";
 // The message currently shown in place of the guide, or null when the real
 // schedule is showing. Mirrors scheduleMessageEl so renderGuide() etc. can
 // check it without reading back from the DOM.
 let scheduleMessage = null;
+// True for the span between onLineupData() and onLineupMessage() within one
+// lineup-loader.js fetch cycle — lets onLineupMessage() tell a cycle whose
+// fetch just succeeded apart from one whose fetch failed (lineup-loader.js
+// only calls onLineupData() on success), so lineupStatus above can still
+// flip to "error" on a failed retry exactly as the old hand-rolled
+// loadLineup() did.
+let lineupDataArrivedThisCycle = false;
 
 const CHANNEL_DOT_COLORS = ["var(--accent)", "var(--kebire)", "#9a7fd1", "#d97757"];
 
@@ -116,31 +124,27 @@ function slug(name) {
   return name.toLowerCase();
 }
 
-// Loads the live lineup via lineup-data.js's shared fetchLineupData(). Never
-// throws — a network failure or a bad response is recorded in lineupStatus
-// instead, so callers always continue on to applyLineupState() rather than
-// leaving an unhandled rejection (see ticket #9). fetchLineupData() never
-// retries with stale data on failure.
-async function loadLineup() {
-  try {
-    const data = await fetchLineupData();
-    allVideos = data.videos;
-    schedules = data.schedules;
-    channelNames = Object.keys(schedules);
-    pruneFavorites(channelNames);
-    liveEvents = data.liveEvents;
-    lineupStatus = "success";
-  } catch (err) {
-    lineupStatus = "error";
-  }
+// lineup-loader.js's onData hook: fires only on a successful fetch, with
+// the freshly-fetched lineup (see ticket #237, consolidating what used to
+// be this file's own hand-rolled loadLineup()).
+function onLineupData(data) {
+  allVideos = data.videos;
+  schedules = data.schedules;
+  channelNames = Object.keys(schedules);
+  pruneFavorites(channelNames);
+  liveEvents = data.liveEvents;
+  lineupDataArrivedThisCycle = true;
 }
 
-// Called after every loadLineup() attempt — the initial one and every retry
-// triggered by the "online" listener below. Decides, via the pure
-// selectLineupMessage() (connectivity + lineupStatus in, message or null
-// out), whether to show the offline/error state or let playback proceed.
-function applyLineupState() {
-  scheduleMessage = selectLineupMessage({ online: navigator.onLine, status: lineupStatus });
+// lineup-loader.js's onMessage hook: fires after every fetch cycle — the
+// initial one and every retry triggered by its own "online" listener — with
+// whatever selectLineupMessage() decided (connectivity + how the fetch
+// went). Shows the offline/error state or lets playback proceed.
+function onLineupMessage(message) {
+  lineupStatus = lineupDataArrivedThisCycle ? "success" : "error";
+  lineupDataArrivedThisCycle = false;
+
+  scheduleMessage = message;
   renderScheduleMessage();
 
   if (scheduleMessage) return; // nothing to play until this clears
@@ -163,8 +167,8 @@ function renderScheduleMessage() {
 // (lineupStatus). These resolve independently and in either order — notably,
 // opening the app with no connection at all means the cross-origin YouTube
 // iframe API script never loads and playerReady never becomes true, while
-// loadLineup() (same-origin, fetched independently of the YouTube API) still
-// runs and can still report the offline state.
+// lineup-loader.js's own fetch (same-origin, independent of the YouTube API)
+// still runs and can still report the offline state.
 function tryStartPlayback() {
   if (!playerReady) return;
   if (currentChannel !== null) return; // already playing, e.g. a later retry
@@ -952,11 +956,7 @@ AUTOPLAY_GESTURE_EVENTS.forEach((type) =>
   document.addEventListener(type, revealBadgeOnGesture)
 );
 
-// Auto-recovery: when connectivity returns, reload the schedule with no
-// manual refresh required (ticket #9). navigator.onLine false->true is what
-// fires "online"; selectLineupMessage() re-evaluates from the fresh result.
-window.addEventListener("online", () => {
-  loadLineup().then(applyLineupState);
-});
-
-loadLineup().then(applyLineupState);
+// Fetches the lineup, decides the offline/error message, and auto-recovers
+// on the browser's "online" event with no manual refresh required (ticket
+// #9's original behavior, consolidated into lineup-loader.js by #237).
+watchLineup({ onData: onLineupData, onMessage: onLineupMessage });

@@ -7,6 +7,7 @@
   "style.css",
   "app.js",
   "lineup-data.js",
+  "lineup-loader.js",
   "cast-sender.js",
   "cast-protocol.js",
   "offline-message.js",
