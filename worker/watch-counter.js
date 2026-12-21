@@ -52,6 +52,15 @@ export function watchDataPoint(channelId, platform) {
   return { indexes: [channelId], blobs: [channelId, platform], doubles: [1] };
 }
 
+// The Analytics Engine data point for one TV app health event: failureType
+// doubles as the sampling index, same reasoning as watchDataPoint's channel
+// index, and is repeated as the sole blob — no stack trace, device
+// identifier, or session/user identifier of any kind, per ADR-0027/
+// GLOSSARY.md's "TV app health signal" entry.
+export function healthDataPoint(failureType) {
+  return { indexes: [failureType], blobs: [failureType] };
+}
+
 export function shouldAcceptWatch({ origin, channelId, platform, allowedOrigin, knownChannels, knownPlatforms }) {
   return (
     isAllowedOrigin(origin, allowedOrigin) &&
@@ -81,15 +90,9 @@ export function recordWatch(analytics, channelId, platform) {
 // Analytics Engine dataset (ticket #232) so a spike in error volume can
 // never compete with or suppress viewership writes. No read-before-write,
 // unlike recordWatch: Analytics Engine aggregates at query time, not write
-// time (see curation/export_tv_health_snapshot.py). blobs[0] is the only
-// dimension recorded — no stack trace, device identifier, or session/user
-// identifier of any kind, per ADR-0027/GLOSSARY.md's "TV app health signal"
-// entry.
+// time (see curation/export_tv_health_snapshot.py).
 export function recordHealthEvent(analyticsEngine, failureType) {
-  analyticsEngine.writeDataPoint({
-    blobs: [failureType],
-    indexes: [failureType],
-  });
+  analyticsEngine.writeDataPoint(healthDataPoint(failureType));
 }
 
 // A JSON POST isn't a CORS "simple request", so the browser sends an OPTIONS

@@ -23,6 +23,10 @@ import sys
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from pipeline import iso_week_key, write_snapshot  # noqa: E402
+
 OUTPUT_DIR = Path(__file__).resolve().parent / "tv-health"
 
 SQL_URL = "https://api.cloudflare.com/client/v4/accounts/{account_id}/analytics_engine/sql"
@@ -36,24 +40,16 @@ DATASET = "nahom_eri_tv_tv_health"
 # KNOWN_FAILURE_TYPES validates incoming events against, and docs/tv-health.js
 # reports — duplicated here (not shared across the JS/Python boundary)
 # since this is a closed, rarely-changing set, same tradeoff this project
-# already accepts for watch_count_key mirroring watchCountKey in the sibling
-# script.
+# already accepts for export_weekly_snapshot.py's own PLATFORMS mirroring
+# worker/watch-counter.js's KNOWN_PLATFORMS.
 KNOWN_FAILURE_TYPES = ["webview_load", "js_error"]
-
-
-def iso_week_key(date):
-    """The same ISO 8601 (year, week) key worker/watch-counter.js's
-    isoWeekKey() computes — see export_weekly_snapshot.py's identical
-    helper for the full reasoning. `date` must be UTC-aware."""
-    year, week, _ = date.isocalendar()
-    return f"{year}-W{week:02d}"
 
 
 def week_date_range(week):
     """The [start, end) UTC datetime range covering the ISO week named by
     `week` (e.g. "2026-W47") — Monday 00:00:00 through the following
     Monday 00:00:00, exclusive, matching ISO 8601's own week-start
-    convention (the same one isoWeekKey/iso_week_key compute against)."""
+    convention (the same one pipeline.iso_week_key computes against)."""
     start = datetime.datetime.strptime(f"{week}-1", "%G-W%V-%u").replace(tzinfo=datetime.timezone.utc)
     end = start + datetime.timedelta(days=7)
     return start, end
@@ -124,21 +120,6 @@ def query_tv_health_counts(week, *, account_id, api_token):
     return {row["failure_type"]: int(row["count"]) for row in result["data"]}
 
 
-def write_snapshot(snapshot, out_dir=OUTPUT_DIR):
-    """Writes {out_dir}/{week}.json — never under docs/, so it's never
-    served as part of the live GitHub Pages site, and never under
-    curation/viewership/, so it stays a fully separate file/signal from
-    that snapshot (and from GitHub issue #70's curation-pipeline-health
-    reporting, a different domain entirely)."""
-    out_dir = Path(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    path = out_dir / f"{snapshot['week']}.json"
-    with path.open("w") as f:
-        json.dump(snapshot, f, indent=2)
-        f.write("\n")
-    return path
-
-
 def main():
     account_id = os.environ.get("CF_ACCOUNT_ID")
     api_token = os.environ.get("CF_ANALYTICS_API_TOKEN")
@@ -156,7 +137,7 @@ def main():
         query_fn=query_tv_health_counts,
     )
     snapshot = build_snapshot(raw_counts, KNOWN_FAILURE_TYPES, week, now.isoformat())
-    path = write_snapshot(snapshot)
+    path = write_snapshot(snapshot, out_dir=OUTPUT_DIR)
     total = sum(snapshot["failures"].values())
     print(f"Wrote {path} ({total} total TV app health event(s) across {len(KNOWN_FAILURE_TYPES)} failure type(s))")
 

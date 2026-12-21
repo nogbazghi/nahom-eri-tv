@@ -15,6 +15,11 @@ name: Weekly Viewership & TV Health Export
 # export never blocks or masks a failure in the other, the same reasoning
 # that already justifies this being its own workflow file rather than a
 # job inside curate.yml.
+#
+# Both jobs share their checkout/setup-python/install-deps/git-config/
+# fetch-rebase-push steps via .github/actions/weekly-export-commit — only
+# which script runs and which directory gets committed differs between
+# them.
 
 on:
   schedule:
@@ -28,6 +33,9 @@ jobs:
   export:
     runs-on: ubuntu-latest
     steps:
+      # A local ./-path action can only be resolved out of an
+      # already-checked-out workspace, so this one step can't be folded
+      # into weekly-export-commit itself — see that action's own comment.
       - name: Checkout main
         uses: actions/checkout@v4
         with:
@@ -38,49 +46,20 @@ jobs:
           # lets bypass it, which the default token never can).
           token: ${{ secrets.ADMIN_PUSH_TOKEN }}
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.x'
-
-      - name: Install dependencies
-        run: pip install -r curation/requirements.txt
-
-      - name: Configure git identity
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-
       - name: Export this week's viewership snapshot
-        working-directory: curation
-        env:
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-          CF_ANALYTICS_API_TOKEN: ${{ secrets.CF_ANALYTICS_API_TOKEN }}
-        run: python3 export_weekly_snapshot.py
-
-      - name: Commit snapshot directly to main
-        run: |
-          git add curation/viewership/
-          if git diff --cached --quiet; then
-            echo "No snapshot changes to commit."
-            exit 0
-          fi
-          git commit -m "Weekly viewership snapshot [automated]"
-
-          # Rebase before pushing: this workflow shares curate.yml's exact
-          # cron trigger time, and curate.yml's "Commit removals directly
-          # to main" step also pushes straight to main — a plain push
-          # here could race that and get rejected. Safe to rebase rather
-          # than retry: this step only ever adds a new
-          # curation/viewership/<week>.json file, which can't conflict
-          # with curate.yml's docs/data/videos.json changes.
-          git fetch origin main
-          git rebase origin/main
-          git push origin HEAD:main
+        uses: ./.github/actions/weekly-export-commit
+        with:
+          script: export_weekly_snapshot.py
+          commit-dir: curation/viewership/
+          commit-message: "Weekly viewership snapshot [automated]"
+          cf-account-id: ${{ secrets.CF_ACCOUNT_ID }}
+          cf-analytics-api-token: ${{ secrets.CF_ANALYTICS_API_TOKEN }}
 
   export-tv-health:
     runs-on: ubuntu-latest
     steps:
+      # Same local-action resolution reasoning as the export job's own
+      # checkout step above.
       - name: Checkout main
         uses: actions/checkout@v4
         with:
@@ -89,42 +68,11 @@ jobs:
           # github-actions[bot] token's direct pushes unconditionally.
           token: ${{ secrets.ADMIN_PUSH_TOKEN }}
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.x'
-
-      - name: Install dependencies
-        run: pip install -r curation/requirements.txt
-
-      - name: Configure git identity
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-
       - name: Export this week's TV app health snapshot
-        working-directory: curation
-        env:
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-          CF_ANALYTICS_API_TOKEN: ${{ secrets.CF_ANALYTICS_API_TOKEN }}
-        run: python3 export_tv_health_snapshot.py
-
-      - name: Commit snapshot directly to main
-        run: |
-          git add curation/tv-health/
-          if git diff --cached --quiet; then
-            echo "No snapshot changes to commit."
-            exit 0
-          fi
-          git commit -m "Weekly TV app health snapshot [automated]"
-
-          # Rebase before pushing — same race this workflow's own export
-          # job above already guards against (this job's own schedule
-          # trigger runs alongside it, curate.yml's removal commit, and
-          # the sibling export job's own commit, all targeting main at
-          # the same cron time). Safe to rebase rather than retry: this
-          # step only ever adds a new curation/tv-health/<week>.json
-          # file, which can't conflict with any of those other paths.
-          git fetch origin main
-          git rebase origin/main
-          git push origin HEAD:main
+        uses: ./.github/actions/weekly-export-commit
+        with:
+          script: export_tv_health_snapshot.py
+          commit-dir: curation/tv-health/
+          commit-message: "Weekly TV app health snapshot [automated]"
+          cf-account-id: ${{ secrets.CF_ACCOUNT_ID }}
+          cf-analytics-api-token: ${{ secrets.CF_ANALYTICS_API_TOKEN }}

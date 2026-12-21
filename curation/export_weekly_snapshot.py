@@ -22,6 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import pipeline  # noqa: E402
+from pipeline import iso_week_key, write_snapshot  # noqa: E402
 
 OUTPUT_DIR = Path(__file__).resolve().parent / "viewership"
 
@@ -37,16 +38,6 @@ VIEWERSHIP_DATASET = "nahom_eri_tv_viewership"
 # keys, a platform with zero watches defaulting to 0 (same zero-watch
 # behavior the old bare-integer shape had).
 PLATFORMS = ("web", "tv")
-
-
-def iso_week_key(date):
-    """The same ISO 8601 (year, week) label the old KV-era snapshots used —
-    Python's date.isocalendar() implements the ISO 8601 week-numbering rule
-    directly, so this just formats it to "<year>-W<week>" for the output
-    filename/`week` field, for continuity with prior weeks' snapshots even
-    though the storage backend underneath has changed."""
-    year, week, _ = date.isocalendar()
-    return f"{year}-W{week:02d}"
 
 
 def week_start_utc(now):
@@ -123,18 +114,6 @@ def query_analytics_engine(sql, *, account_id, api_token):
         return json.loads(response.read().decode())
 
 
-def write_snapshot(snapshot, out_dir=OUTPUT_DIR):
-    """Writes {out_dir}/{week}.json — never under docs/, so it's never
-    served as part of the live GitHub Pages site."""
-    out_dir = Path(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    path = out_dir / f"{snapshot['week']}.json"
-    with path.open("w") as f:
-        json.dump(snapshot, f, indent=2)
-        f.write("\n")
-    return path
-
-
 def main():
     account_id = os.environ.get("CF_ACCOUNT_ID")
     api_token = os.environ.get("CF_ANALYTICS_API_TOKEN")
@@ -156,7 +135,7 @@ def main():
         query_fn=query_analytics_engine,
     )
     snapshot = build_snapshot(raw_counts, known_channels, week, now.isoformat())
-    path = write_snapshot(snapshot)
+    path = write_snapshot(snapshot, out_dir=OUTPUT_DIR)
     total = sum(sum(platform_counts.values()) for platform_counts in snapshot["channels"].values())
     print(f"Wrote {path} ({total} total watch(es) across {len(known_channels)} channel(s))")
 

@@ -6,6 +6,7 @@ import {
   isKnownChannel,
   isKnownPlatform,
   watchDataPoint,
+  healthDataPoint,
   isKnownFailureType,
   KNOWN_FAILURE_TYPES,
   shouldAcceptWatch,
@@ -88,6 +89,20 @@ test("watchDataPoint: a tv watch carries the tv platform blob", () => {
     indexes: ["Weddings"],
     blobs: ["Weddings", "tv"],
     doubles: [1],
+  });
+});
+
+test("healthDataPoint: carries the failure type as both the sampling index and the sole blob", () => {
+  assert.deepEqual(healthDataPoint("webview_load"), {
+    indexes: ["webview_load"],
+    blobs: ["webview_load"],
+  });
+});
+
+test("healthDataPoint: a js_error failure type carries its own blob", () => {
+  assert.deepEqual(healthDataPoint("js_error"), {
+    indexes: ["js_error"],
+    blobs: ["js_error"],
   });
 });
 
@@ -204,7 +219,7 @@ test("recordWatch: repeating writes another data point rather than aggregating c
 test("recordHealthEvent: writes one data point carrying only the failure type", () => {
   const analyticsEngine = fakeAnalytics();
   recordHealthEvent(analyticsEngine, "webview_load");
-  assert.deepEqual(analyticsEngine.recorded, [{ blobs: ["webview_load"], indexes: ["webview_load"] }]);
+  assert.deepEqual(analyticsEngine.recorded, [{ indexes: ["webview_load"], blobs: ["webview_load"] }]);
 });
 
 test("recordHealthEvent: repeating writes a separate data point each time, not deduplicating", () => {
@@ -318,7 +333,7 @@ test("worker.fetch: a valid Origin and known failure type writes a TV health dat
   const response = await worker.fetch(request, env);
 
   assert.equal(response.status, 204);
-  assert.deepEqual(tvHealth.recorded, [{ blobs: ["webview_load"], indexes: ["webview_load"] }]);
+  assert.deepEqual(tvHealth.recorded, [{ indexes: ["webview_load"], blobs: ["webview_load"] }]);
   assert.deepEqual(viewershipAnalytics.recorded, []); // isolated from viewership's own dataset (ADR-0027)
 });
 
