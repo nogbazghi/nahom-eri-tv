@@ -92,6 +92,11 @@ export const strings = {
   aboutSiteAnalyticsDisclosure:
     "እዛ ኣፕሊኬሽን ከምኡ'ውን Cloudflare Web Analytics ንሓፈሻዊ ምንቅስቓስ ናይቲ ወብሳይት ትጥቀም — ጠቕላላ ምርኣይ ገጻት፡ ካበይ ከም ዝመጹ፡ ሃገራት፡ ከምኡውን ዓይነት መሳርሒ/ብራውዘር። ብዘይካ'ቲ ኣብ ላዕሊ ተገሊጹ ዘሎ ናይ ቻነል ተዓዘብቲ ቑጽሪ፡ እዚ ምልክት እዚ ብቐጥታ ናብ Cloudflare (ሳልሳይ ወገን) እዩ ዝልኣኽ፡ ኣይኮነን ናብዚ ፕሮጀክት ገዛእ ርእሱ Worker። ዋላ ሓንቲ ኩኪ ኣይጥቀምን፡ ከምኡውን ናይ ፍቓድ ባነር ኣየድልዮን፡ ግን እዚ እቲ ጥራይ ቦታ እዩ ሓበሬታ ብዛዕባ ምብጻሕኩም ካብዚ ፕሮጀክት ትሕዝቶ ወጻኢ ዝኸይድ።",
 
+  // Ticket #233 (part of spec #231, ADR-0027). Best-effort draft — see the
+  // reviewer note at the top of this file; please review before merge.
+  aboutTvHealthDisclosure:
+    "ኣብ Android TV ኣፕሊኬሽን፡ ክልተ ዝጋገዩ ነገራት እውን ብስም ዘይብሉ መገዲ ንቖጽር፦ ትሕዝቶ ኣፕሊኬሽን ክጽዓን ዘይምኽኣሉን ኣብ ገጽ ውሽጢ ዘጋጥም ጌጋን። እዚ ጠቕላላ ቑጽሪ ጥራይ እዩ፡ መለለዪ ናይ ምስራሕ ዝርዝር (stack trace)፡ መለለዪ መሳርሒ፡ ወይ ንመሳርሕኻ ዝልለ ዝገብር ካልእ ነገር ከቶ ኣይእከብን። እዚ ካብቲ ናይ ምህርቲ መስርሕ (curation pipeline) ገዛእ ርእሱ ውሽጣዊ ኣካይዳ ጥዕና ፍሉይን ዘይተኣሳሰርን እዩ፡ ብዛዕባ እታ እትጥቀምላ ኣፕሊኬሽን ኣይኮነን።",
+
   aboutWhoItsForHeading: "ንመን እዩ",
   aboutWhoItsForParagraph:
     "ነቲ ናይ ማሕበረሰቦም መርዓ፡ ባህሊ፡ ከምኡውን ናይ ኩሉ መዓልቲ ህይወት ብዘይ ምድላይ ክርእዩ ዝደልዩ ኤርትራውያንን ተጋሩ ዝዛረቡ ዲያስፖራ ተዓዘብትን — ካብ ወጻኢ ዝርከብ ሰብ ብቡን ዝሰምዕ፡ ስድራቤት ነቲ ናይ ገዛእ ርእሳ መርዓ እናተዳለወት ሓሳብ ትደሊ ዘላ፡ ንእሽቶ ተዓዛቢ ልምድታት ሎሚ ከመይ ከም ዝመስል ዝሓትት፡ ወይ ፈጣሪ ስራሑ ሰፊሕ ተዓዘብቲ ዝግብኦ።",
@@ -116,6 +121,12 @@ export const strings = {
   privacyWatchBeaconHeading: "ስም-ኣልቦ ናይ ቻነል ተዓዘብቲ መቑጸሪ",
   privacyWatchBeaconParagraph:
     "ኣየናይ ቻነል ተወሳኺ ኣቓልቦ ከም ዝግብኦ ንምውሳን፡ እዛ ኣፕሊኬሽን ንቐጻሊ ግዜ ቻነል ምስ ረኣኻ ሓደ ስም-ኣልቦ ምልክት ትልእኽ፦ ጥራይ ስም እቲ ቻነል፡ ካልእ ዋላ ሓንቲ የብሉን። እዚ ናብ ሓደ ንእሽቶ Cloudflare Worker ንሕና ንኻየዶ ዝልኣኽ ኮይኑ፡ እቲ ጠለብ ካብዛ ገጽ ከም ዝመጸን እቲ ቻነል ሓቀኛ ምዃኑን ጥራይ ይረጋገጽ፡ ድሕርዚ ነቲ ቻነል ሰሙናዊ መቑጸሪ ይውስኽ። ዋላ ሓንቲ IP ኣድራሻ፡ መለለዪ መሳርሒ፡ user-agent፡ ወይ ካልእ ሓበሬታ ኣይንበብን ወይ ኣይኽዘንን — ጥራይ ጠቕላላ ቑጽሪ ናይቲ ሰሙን ኣየናይ ቻነል ክንደይ ግዜ ከም ዝተራእየ እዩ።",
+
+  // Ticket #233 (part of spec #231, ADR-0027). Best-effort draft — see the
+  // reviewer note at the top of this file; please review before merge.
+  privacyTvHealthHeading: "ስም-ኣልቦ ናይ Android TV ኣፕሊኬሽን ጥዕና ምልክት",
+  privacyTvHealthParagraph:
+    "ናይ Android TV ኣፕሊኬሽን ክልተ ዓይነት ጸገማት ናብቲ ኣብ ላዕሊ ተጠቒሱ ዘሎ ንእሽቶ Cloudflare Worker ብስም ዘይብሉ መገዲ ይሕብር፦ ትሕዝቶ ኣፕሊኬሽን ክጽዓን ዘይምኽኣሉን ኣብ ዝጸዓነ ገጽ ዘጋጥም ዘይተታሕዘ ጌጋን። ተመሳሳሊ ጌጋ ኣብ ሓደ ናይ ኣፕሊኬሽን ክፍለ ግዜ ተደጋጊሙ እንተ ኣጋጢሙ፡ ሓንሳብ ጥራይ እዩ ዝቑጸር። እዞም ቑጽርታት ካብቲ ናይ ቻነል ተዓዘብቲ መቑጸሪ ፍሉይ ቦታ እዮም ዝቕመጡ፡ ዋላ ሓንቲ ናይ ምስራሕ ዝርዝር (stack trace)፡ መለለዪ መሳርሒ፡ ወይ መለለዪ ክፍለ ግዜ ከቶ ኣይእከብን — ጥራይ ጠቕላላ ቑጽሪ ናይቲ ሰሙን ነፍሲ ወከፍ ዓይነት ጸገም ክንደይ ግዜ ከም ዘጋጠመ እዩ። እዚ ካብቲ ናይ ምህርቲ መስርሕ (curation pipeline) ገዛእ ርእሱ ውሽጣዊ ኣካይዳ ጥዕና ፍሉይን ዘይተኣሳሰርን እዩ፡ ብዛዕባ እታ እትጥቀምላ ኣፕሊኬሽን ኣይኮነን።",
 
   // ticket #234, part of spec #231 (ADR-0028). Best-effort draft — see the
   // reviewer note at the top of this file; please review before merge.

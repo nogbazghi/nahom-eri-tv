@@ -30,6 +30,17 @@ export function isKnownPlatform(platform, knownPlatforms) {
   return knownPlatforms.includes(platform);
 }
 
+// Ticket #233 (part of spec #231, ADR-0027): the TV app health signal's own
+// small fixed allow-list, mirroring isKnownChannel's shape. Kept in this
+// module (not channels.generated.js) since it isn't derived from
+// channels.yaml — it's a fixed, closed set of two failure types defined by
+// docs/tv-health.js, never regenerated.
+export const KNOWN_FAILURE_TYPES = ["webview_load", "js_error"];
+
+export function isKnownFailureType(failureType) {
+  return KNOWN_FAILURE_TYPES.includes(failureType);
+}
+
 // The Analytics Engine data point for one watch: the channel doubles as the
 // sampling index (so, under load, Analytics Engine's sampling distributes
 // across channels rather than favoring whichever channel happens to come
@@ -49,12 +60,36 @@ export function shouldAcceptWatch({ origin, channelId, platform, allowedOrigin, 
   );
 }
 
+// Ticket #233's own acceptance check, mirroring shouldAcceptWatch's shape —
+// a separate function (not a shared one with knownChannels swapped in) since
+// the two payload shapes are validated against conceptually distinct
+// allow-lists that happen to look similar, not the same list reused.
+export function shouldAcceptHealth({ origin, failureType, allowedOrigin }) {
+  return isAllowedOrigin(origin, allowedOrigin) && isKnownFailureType(failureType);
+}
+
 // Fire-and-forget, deliberately not awaited: Analytics Engine's
 // writeDataPoint() "returns immediately" and the Workers runtime keeps the
 // write alive in the background on its own, unlike the old KV
 // read-modify-write this replaces.
 export function recordWatch(analytics, channelId, platform) {
   analytics.writeDataPoint(watchDataPoint(channelId, platform));
+}
+
+// Ticket #233 (part of spec #231, ADR-0027): writes one TV app health event
+// to its own Analytics Engine dataset — isolated from viewership's own
+// Analytics Engine dataset (ticket #232) so a spike in error volume can
+// never compete with or suppress viewership writes. No read-before-write,
+// unlike recordWatch: Analytics Engine aggregates at query time, not write
+// time (see curation/export_tv_health_snapshot.py). blobs[0] is the only
+// dimension recorded — no stack trace, device identifier, or session/user
+// identifier of any kind, per ADR-0027/GLOSSARY.md's "TV app health signal"
+// entry.
+export function recordHealthEvent(analyticsEngine, failureType) {
+  analyticsEngine.writeDataPoint({
+    blobs: [failureType],
+    indexes: [failureType],
+  });
 }
 
 // A JSON POST isn't a CORS "simple request", so the browser sends an OPTIONS
@@ -78,15 +113,38 @@ export default {
       return emptyResponse(env.ALLOWED_ORIGIN);
     }
 
-    let channel, platform;
+    let body;
     try {
-      ({ channel, platform } = await request.json());
+      body = await request.json();
     } catch {
       return emptyResponse(env.ALLOWED_ORIGIN);
     }
 
+    const origin = request.headers.get("Origin");
+
+    // Two accepted payload shapes, same Worker/deployment, routed by the
+    // presence of `event: "tv_health"` (ticket #233, part of #231) — the
+    // original viewership payload (`{channel, platform}`) has no `event`
+    // field at all, so an absent/mismatched `event` always falls through to
+    // the pre-existing viewership path below rather than needing its own
+    // explicit tag.
+    if (body?.event === "tv_health") {
+      const accepted = shouldAcceptHealth({
+        origin,
+        failureType: body.failureType,
+        allowedOrigin: env.ALLOWED_ORIGIN,
+      });
+
+      if (accepted) {
+        recordHealthEvent(env.TV_HEALTH, body.failureType);
+      }
+
+      return emptyResponse(env.ALLOWED_ORIGIN);
+    }
+
+    const { channel, platform } = body ?? {};
     const accepted = shouldAcceptWatch({
-      origin: request.headers.get("Origin"),
+      origin,
       channelId: channel,
       platform,
       allowedOrigin: env.ALLOWED_ORIGIN,

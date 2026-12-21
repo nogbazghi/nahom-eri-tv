@@ -6,8 +6,12 @@ import {
   isKnownChannel,
   isKnownPlatform,
   watchDataPoint,
+  isKnownFailureType,
+  KNOWN_FAILURE_TYPES,
   shouldAcceptWatch,
+  shouldAcceptHealth,
   recordWatch,
+  recordHealthEvent,
   default as worker,
 } from "./watch-counter.js";
 
@@ -15,6 +19,11 @@ const ALLOWED_ORIGIN = "https://nahomeri.tv";
 const KNOWN_CHANNELS = ["weddings", "comedy", "kebire"];
 const KNOWN_PLATFORMS = ["web", "tv"];
 
+// Shared fake for any Analytics Engine binding (viewership's or TV health's)
+// — a plain object recording every writeDataPoint() call, the idiomatic
+// approach for this codebase since Cloudflare's own local tooling can't give
+// test assertions for Analytics Engine (see the research doc this ticket
+// cites).
 function fakeAnalytics() {
   const recorded = [];
   return {
@@ -53,6 +62,17 @@ test("isKnownPlatform: matches only platforms in the fixed allow-list", () => {
   assert.equal(isKnownPlatform("android", KNOWN_PLATFORMS), false);
   assert.equal(isKnownPlatform(null, KNOWN_PLATFORMS), false);
   assert.equal(isKnownPlatform(undefined, KNOWN_PLATFORMS), false);
+});
+
+test("isKnownFailureType: matches only the two fixed TV app health failure types", () => {
+  assert.equal(isKnownFailureType("webview_load"), true);
+  assert.equal(isKnownFailureType("js_error"), true);
+  assert.equal(isKnownFailureType("native_crash"), false);
+  assert.equal(isKnownFailureType(undefined), false);
+});
+
+test("KNOWN_FAILURE_TYPES: is exactly the two failure types tv-health.js reports", () => {
+  assert.deepEqual(KNOWN_FAILURE_TYPES, ["webview_load", "js_error"]);
 });
 
 test("watchDataPoint: carries the channel as both the sampling index and a blob, plus the platform blob", () => {
@@ -138,12 +158,39 @@ test("shouldAcceptWatch: rejects an unknown platform even for a known channel fr
   );
 });
 
+test("shouldAcceptHealth: accepts a known failure type from the allowed origin", () => {
+  assert.equal(
+    shouldAcceptHealth({ origin: ALLOWED_ORIGIN, failureType: "webview_load", allowedOrigin: ALLOWED_ORIGIN }),
+    true,
+  );
+});
+
+test("shouldAcceptHealth: rejects a missing or incorrect origin even for a known failure type", () => {
+  assert.equal(
+    shouldAcceptHealth({ origin: null, failureType: "webview_load", allowedOrigin: ALLOWED_ORIGIN }),
+    false,
+  );
+  assert.equal(
+    shouldAcceptHealth({
+      origin: "https://evil.example",
+      failureType: "webview_load",
+      allowedOrigin: ALLOWED_ORIGIN,
+    }),
+    false,
+  );
+});
+
+test("shouldAcceptHealth: rejects an unknown failure type even from the allowed origin", () => {
+  assert.equal(
+    shouldAcceptHealth({ origin: ALLOWED_ORIGIN, failureType: "native_crash", allowedOrigin: ALLOWED_ORIGIN }),
+    false,
+  );
+});
+
 test("recordWatch: writes one Analytics Engine data point for the channel and platform", () => {
   const analytics = fakeAnalytics();
   recordWatch(analytics, "Weddings", "web");
-  assert.deepEqual(analytics.recorded, [
-    { indexes: ["Weddings"], blobs: ["Weddings", "web"], doubles: [1] },
-  ]);
+  assert.deepEqual(analytics.recorded, [{ indexes: ["Weddings"], blobs: ["Weddings", "web"], doubles: [1] }]);
 });
 
 test("recordWatch: repeating writes another data point rather than aggregating client-side", () => {
@@ -152,6 +199,19 @@ test("recordWatch: repeating writes another data point rather than aggregating c
   recordWatch(analytics, "Weddings", "web");
   recordWatch(analytics, "Weddings", "tv");
   assert.equal(analytics.recorded.length, 3);
+});
+
+test("recordHealthEvent: writes one data point carrying only the failure type", () => {
+  const analyticsEngine = fakeAnalytics();
+  recordHealthEvent(analyticsEngine, "webview_load");
+  assert.deepEqual(analyticsEngine.recorded, [{ blobs: ["webview_load"], indexes: ["webview_load"] }]);
+});
+
+test("recordHealthEvent: repeating writes a separate data point each time, not deduplicating", () => {
+  const analyticsEngine = fakeAnalytics();
+  recordHealthEvent(analyticsEngine, "js_error");
+  recordHealthEvent(analyticsEngine, "js_error");
+  assert.equal(analyticsEngine.recorded.length, 2);
 });
 
 test("worker.fetch: a valid Origin, known channel, and known platform writes a data point to Analytics Engine", async () => {
@@ -164,19 +224,14 @@ test("worker.fetch: a valid Origin, known channel, and known platform writes a d
   const response = await worker.fetch(request, env);
 
   assert.equal(response.status, 204);
-  assert.deepEqual(analytics.recorded, [
-    { indexes: ["Weddings"], blobs: ["Weddings", "web"], doubles: [1] },
-  ]);
+  assert.deepEqual(analytics.recorded, [{ indexes: ["Weddings"], blobs: ["Weddings", "web"], doubles: [1] }]);
 });
 
 test("worker.fetch: a tv-platform watch is distinguishable from a web one in the recorded data", async () => {
   const analytics = fakeAnalytics();
   const env = { ALLOWED_ORIGIN, VIEWERSHIP_ANALYTICS: analytics };
 
-  await worker.fetch(
-    postRequest({ origin: ALLOWED_ORIGIN, body: { channel: "Weddings", platform: "tv" } }),
-    env,
-  );
+  await worker.fetch(postRequest({ origin: ALLOWED_ORIGIN, body: { channel: "Weddings", platform: "tv" } }), env);
 
   assert.equal(analytics.recorded.length, 1);
   assert.equal(analytics.recorded[0].blobs[1], "tv");
@@ -249,4 +304,59 @@ test("worker.fetch: repeating a valid POST writes another data point rather than
   await worker.fetch(postRequest({ origin: ALLOWED_ORIGIN, body: { channel: "Weddings", platform: "web" } }), env);
 
   assert.equal(analytics.recorded.length, 2);
+});
+
+test("worker.fetch: a valid Origin and known failure type writes a TV health data point, isolated from viewership's own dataset", async () => {
+  const viewershipAnalytics = fakeAnalytics();
+  const tvHealth = fakeAnalytics();
+  const env = { ALLOWED_ORIGIN, VIEWERSHIP_ANALYTICS: viewershipAnalytics, TV_HEALTH: tvHealth };
+  const request = postRequest({
+    origin: ALLOWED_ORIGIN,
+    body: { event: "tv_health", failureType: "webview_load" },
+  });
+
+  const response = await worker.fetch(request, env);
+
+  assert.equal(response.status, 204);
+  assert.deepEqual(tvHealth.recorded, [{ blobs: ["webview_load"], indexes: ["webview_load"] }]);
+  assert.deepEqual(viewershipAnalytics.recorded, []); // isolated from viewership's own dataset (ADR-0027)
+});
+
+test("worker.fetch: an incorrect Origin rejects a tv_health payload and writes nothing", async () => {
+  const tvHealth = fakeAnalytics();
+  const env = { ALLOWED_ORIGIN, TV_HEALTH: tvHealth };
+  const request = postRequest({
+    origin: "https://evil.example",
+    body: { event: "tv_health", failureType: "webview_load" },
+  });
+
+  const response = await worker.fetch(request, env);
+
+  assert.equal(response.status, 204);
+  assert.deepEqual(tvHealth.recorded, []);
+});
+
+test("worker.fetch: an unknown failure type is rejected, writing no TV health data point", async () => {
+  const tvHealth = fakeAnalytics();
+  const env = { ALLOWED_ORIGIN, TV_HEALTH: tvHealth };
+  const request = postRequest({
+    origin: ALLOWED_ORIGIN,
+    body: { event: "tv_health", failureType: "native_crash" },
+  });
+
+  const response = await worker.fetch(request, env);
+
+  assert.equal(response.status, 204);
+  assert.deepEqual(tvHealth.recorded, []);
+});
+
+test("worker.fetch: repeating a valid tv_health POST writes a separate data point each time", async () => {
+  const tvHealth = fakeAnalytics();
+  const env = { ALLOWED_ORIGIN, TV_HEALTH: tvHealth };
+  const request = () => postRequest({ origin: ALLOWED_ORIGIN, body: { event: "tv_health", failureType: "js_error" } });
+
+  await worker.fetch(request(), env);
+  await worker.fetch(request(), env);
+
+  assert.equal(tvHealth.recorded.length, 2);
 });

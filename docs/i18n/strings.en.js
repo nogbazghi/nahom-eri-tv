@@ -98,6 +98,14 @@ export const strings = {
   aboutSiteAnalyticsDisclosure:
     "The app also uses Cloudflare Web Analytics for general site-traffic visibility — page views, referrers, countries, and device/browser mix. Unlike the anonymous viewership count above, this one signal is sent directly to Cloudflare, a third party, rather than to this project's own Worker. It uses no cookie and requires no consent banner, but it is the one place a viewer's data leaves this project's own infrastructure.",
 
+  // Ticket #233 (part of spec #231, ADR-0027): the TV app health signal's
+  // own disclosure paragraph, parallel to aboutViewershipDisclosure above
+  // but explicitly distinguished from GitHub issue #70's curation-pipeline
+  // run health, a different, unrelated signal (see GLOSSARY.md's "TV app
+  // health signal" entry).
+  aboutTvHealthDisclosure:
+    "On the Android TV app, we also anonymously count two things going wrong: the app's content failing to load, and an in-page error. This is an aggregate count only — no stack trace, device identifier, or anything else that could identify your device is ever collected. This is separate from, and unrelated to, the curation pipeline's own internal run health, which isn't about the app you use at all.",
+
   aboutWhoItsForHeading: "Who it's for",
   aboutWhoItsForParagraph:
     "Eritrean and Tigrinya-speaking diaspora viewers who want to see their community's weddings, culture, and everyday life without searching for it — someone abroad catching up over coffee, a family planning their own wedding looking for ideas, a younger viewer curious how traditions look today, or a creator whose work deserves a wider audience.",
@@ -123,6 +131,12 @@ export const strings = {
   privacyWatchBeaconHeading: "Anonymous channel-watch counter",
   privacyWatchBeaconParagraph:
     "To help decide which channels are worth curating further, the app sends a single anonymous signal when you've watched a channel for a sustained stretch: the channel's name, and nothing else. This is sent to a small Cloudflare Worker we run, which checks only that the request came from this site and that the channel is a real one, then increments a weekly counter for that channel. No IP address, device identifier, user-agent, or any other information is read or stored — just an aggregate count of how many times each channel was watched that week.",
+
+  // Ticket #233 (part of spec #231, ADR-0027): the TV app health signal's
+  // own disclosure, parallel to privacyWatchBeaconParagraph above.
+  privacyTvHealthHeading: "Anonymous Android TV app health signal",
+  privacyTvHealthParagraph:
+    "The Android TV app anonymously reports two kinds of trouble to the same small Cloudflare Worker above: the app's content failing to load, and an uncaught error in the loaded page. A repeated identical failure during the same app session is only counted once. These counts are kept in their own separate store from the channel-watch counter, with no stack trace, device identifier, or session identifier of any kind — just an aggregate count of how many times each kind of trouble happened that week. This is unrelated to the curation pipeline's own internal run-health tracking, which isn't about the app you use at all.",
 
   // ticket #234, part of spec #231 (ADR-0028) — Cloudflare Web Analytics is
   // the one genuinely third-party signal on this page; every other section

@@ -52,6 +52,20 @@
       that week.
     </p>
 
+    <h2 data-i18n="privacyTvHealthHeading">Anonymous Android TV app health signal</h2>
+    <p data-i18n="privacyTvHealthParagraph">
+      The Android TV app anonymously reports two kinds of trouble to the
+      same small Cloudflare Worker above: the app's content failing to
+      load, and an uncaught error in the loaded page. A repeated identical
+      failure during the same app session is only counted once. These
+      counts are kept in their own separate store from the channel-watch
+      counter, with no stack trace, device identifier, or session
+      identifier of any kind — just an aggregate count of how many times
+      each kind of trouble happened that week. This is unrelated to the
+      curation pipeline's own internal run-health tracking, which isn't
+      about the app you use at all.
+    </p>
+
     <h2 data-i18n="privacySiteAnalyticsHeading">Site analytics (Cloudflare Web Analytics)</h2>
     <p data-i18n="privacySiteAnalyticsParagraph">
       The site and the Android TV app also use Cloudflare Web Analytics, a
