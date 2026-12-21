@@ -158,6 +158,27 @@ function closePlayerScreen() {
   document.dispatchEvent(new CustomEvent("neritv:close-player"));
 }
 
+// Ticket #242 (part of spec #236), ADR-0012's "Android TV" section: the
+// Back-button bridge in android-tv's MainActivity.kt used to reach directly
+// into this screen's DOM (querying #tv-player-screen's `hidden` state via a
+// raw evaluateJavascript string) to decide whether to close the Player
+// screen or fall through to Android's default Back behavior. That left the
+// native/web contract pinned to this module's own markup, free to change
+// out from under it with no compiler or test signal.
+//
+// window.NahomEriTV is this codebase's first window.* bridge namespace —
+// deliberately a plain named function, not another "neritv:*" document
+// event: the native side needs a synchronous return value (was the Player
+// screen open) to decide its own fallback behavior, which a fire-and-forget
+// event pair can't give it.
+window.NahomEriTV = {
+  closePlayerIfOpen() {
+    const wasOpen = !playerScreenEl.hidden;
+    if (wasOpen) closePlayerScreen();
+    return wasOpen;
+  },
+};
+
 function setBadge({ num, name, title }) {
   badgeNum.textContent = num;
   badgeName.textContent = name;
