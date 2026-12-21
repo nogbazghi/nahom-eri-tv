@@ -1,10 +1,22 @@
-// Cloudflare Worker that receives an anonymous per-channel "watch" beacon
-// from the app and increments a Workers KV counter keyed by (channel
-// identifier, ISO week) — ticket #114, part of #113. The only legitimate
-// caller is the app itself, never a human, so every outcome (accepted or
-// rejected) returns the same empty response: a prober hitting this endpoint
-// directly can't tell a bad Origin from an unknown channel from success.
+// Cloudflare Worker that receives an anonymous per-channel, per-platform
+// "watch" beacon from the app and writes it as an event to a Workers
+// Analytics Engine dataset — ticket #114/#115, part of #113, migrated off
+// Workers KV onto Analytics Engine and given a platform dimension by
+// ADR-0027/ticket #232. The only legitimate caller is the app itself, never
+// a human, so every outcome (accepted or rejected) returns the same empty
+// response: a prober hitting this endpoint directly can't tell a bad Origin
+// from an unknown channel/platform from success.
+//
+// No more read-before-write: Analytics Engine timestamps every
+// writeDataPoint() call itself, so there's no week key to derive here
+// anymore — curation/export_weekly_snapshot.py queries by timestamp range
+// instead, labeling its own output by the same ISO-8601 week convention the
+// old KV-era snapshots used, for continuity.
 import { KNOWN_CHANNELS } from "./channels.generated.js";
+
+// A fixed allow-list, mirroring isKnownChannel's shape — "web" (the regular
+// site) or "tv" (the Android TV app, docs/androidtv.html -> tv-player.js).
+export const KNOWN_PLATFORMS = ["web", "tv"];
 
 export function isAllowedOrigin(origin, allowedOrigin) {
   return origin === allowedOrigin;
@@ -14,40 +26,35 @@ export function isKnownChannel(channelId, knownChannels) {
   return knownChannels.includes(channelId);
 }
 
-// The Thursday of the ISO week containing `date` — ISO 8601 defines a year's
-// week 1 as the week containing that year's first Thursday, so pinning both
-// the input date and each candidate year's reference point to "its week's
-// Thursday" is what makes the week number comparable between them.
-function nearestThursday(date) {
-  const thursday = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
-  const dayNum = (thursday.getUTCDay() + 6) % 7; // Monday = 0 .. Sunday = 6
-  thursday.setUTCDate(thursday.getUTCDate() - dayNum + 3);
-  return thursday;
+export function isKnownPlatform(platform, knownPlatforms) {
+  return knownPlatforms.includes(platform);
 }
 
-// ISO 8601 week-numbering: the week containing the year's first Thursday is
-// week 1, so a key derived from this (rather than from the calendar week or
-// month) never splits or merges across a year boundary in a surprising way.
-export function isoWeekKey(date) {
-  const thisThursday = nearestThursday(date);
-  const firstThursday = nearestThursday(new Date(Date.UTC(thisThursday.getUTCFullYear(), 0, 4)));
-
-  const weekNumber = 1 + Math.round((thisThursday - firstThursday) / (7 * 24 * 60 * 60 * 1000));
-  return `${thisThursday.getUTCFullYear()}-W${String(weekNumber).padStart(2, "0")}`;
+// The Analytics Engine data point for one watch: the channel doubles as the
+// sampling index (so, under load, Analytics Engine's sampling distributes
+// across channels rather than favoring whichever channel happens to come
+// first) and is repeated as a blob alongside platform so both are queryable
+// dimensions (blob1 = channel, blob2 = platform). doubles carries a bare `1`
+// per event so the export script can weight by `_sample_interval` the same
+// way any other Analytics Engine count aggregates under sampling.
+export function watchDataPoint(channelId, platform) {
+  return { indexes: [channelId], blobs: [channelId, platform], doubles: [1] };
 }
 
-export function watchCountKey(channelId, date) {
-  return `${channelId}:${isoWeekKey(date)}`;
+export function shouldAcceptWatch({ origin, channelId, platform, allowedOrigin, knownChannels, knownPlatforms }) {
+  return (
+    isAllowedOrigin(origin, allowedOrigin) &&
+    isKnownChannel(channelId, knownChannels) &&
+    isKnownPlatform(platform, knownPlatforms)
+  );
 }
 
-export function shouldAcceptWatch({ origin, channelId, allowedOrigin, knownChannels }) {
-  return isAllowedOrigin(origin, allowedOrigin) && isKnownChannel(channelId, knownChannels);
-}
-
-export async function recordWatch(kv, key) {
-  const current = await kv.get(key);
-  const count = current === null ? 0 : parseInt(current, 10);
-  await kv.put(key, String(count + 1));
+// Fire-and-forget, deliberately not awaited: Analytics Engine's
+// writeDataPoint() "returns immediately" and the Workers runtime keeps the
+// write alive in the background on its own, unlike the old KV
+// read-modify-write this replaces.
+export function recordWatch(analytics, channelId, platform) {
+  analytics.writeDataPoint(watchDataPoint(channelId, platform));
 }
 
 // A JSON POST isn't a CORS "simple request", so the browser sends an OPTIONS
@@ -71,9 +78,9 @@ export default {
       return emptyResponse(env.ALLOWED_ORIGIN);
     }
 
-    let channel;
+    let channel, platform;
     try {
-      ({ channel } = await request.json());
+      ({ channel, platform } = await request.json());
     } catch {
       return emptyResponse(env.ALLOWED_ORIGIN);
     }
@@ -81,12 +88,14 @@ export default {
     const accepted = shouldAcceptWatch({
       origin: request.headers.get("Origin"),
       channelId: channel,
+      platform,
       allowedOrigin: env.ALLOWED_ORIGIN,
       knownChannels: KNOWN_CHANNELS,
+      knownPlatforms: KNOWN_PLATFORMS,
     });
 
     if (accepted) {
-      await recordWatch(env.WATCH_COUNTS, watchCountKey(channel, new Date()));
+      recordWatch(env.VIEWERSHIP_ANALYTICS, channel, platform);
     }
 
     return emptyResponse(env.ALLOWED_ORIGIN);

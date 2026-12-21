@@ -93,7 +93,11 @@ test("playbackSustaining: already-sustaining is a no-op, not a restarted clock",
   assert.equal(qualifiesForWatch(state, 1000 + WATCH_THRESHOLD_MS), true);
 });
 
-test("watchBeaconPayload: carries only the channel identifier", () => {
-  assert.deepEqual(watchBeaconPayload("weddings"), { channel: "weddings" });
-  assert.deepEqual(Object.keys(watchBeaconPayload("weddings")), ["channel"]);
+test("watchBeaconPayload: carries the channel identifier and platform, nothing else", () => {
+  assert.deepEqual(watchBeaconPayload("weddings", "web"), { channel: "weddings", platform: "web" });
+  assert.deepEqual(Object.keys(watchBeaconPayload("weddings", "web")), ["channel", "platform"]);
+});
+
+test("watchBeaconPayload: carries the tv platform for an Android TV watch", () => {
+  assert.deepEqual(watchBeaconPayload("weddings", "tv"), { channel: "weddings", platform: "tv" });
 });

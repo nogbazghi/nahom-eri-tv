@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import {
   isAllowedOrigin,
   isKnownChannel,
-  isoWeekKey,
-  watchCountKey,
+  isKnownPlatform,
+  watchDataPoint,
   shouldAcceptWatch,
   recordWatch,
   default as worker,
@@ -13,17 +13,15 @@ import {
 
 const ALLOWED_ORIGIN = "https://nahomeri.tv";
 const KNOWN_CHANNELS = ["weddings", "comedy", "kebire"];
+const KNOWN_PLATFORMS = ["web", "tv"];
 
-function fakeKv(initial = {}) {
-  const store = { ...initial };
+function fakeAnalytics() {
+  const recorded = [];
   return {
-    async get(key) {
-      return key in store ? store[key] : null;
+    writeDataPoint(point) {
+      recorded.push(point);
     },
-    async put(key, value) {
-      store[key] = value;
-    },
-    store,
+    recorded,
   };
 }
 
@@ -49,43 +47,53 @@ test("isKnownChannel: matches only channels in the known list", () => {
   assert.equal(isKnownChannel("made-up-channel", KNOWN_CHANNELS), false);
 });
 
-test("isoWeekKey: computes the ISO 8601 week for a date", () => {
-  assert.equal(isoWeekKey(new Date("2026-11-18T00:00:00Z")), "2026-W47");
-  assert.equal(isoWeekKey(new Date("2026-01-01T00:00:00Z")), "2026-W01");
+test("isKnownPlatform: matches only platforms in the fixed allow-list", () => {
+  assert.equal(isKnownPlatform("web", KNOWN_PLATFORMS), true);
+  assert.equal(isKnownPlatform("tv", KNOWN_PLATFORMS), true);
+  assert.equal(isKnownPlatform("android", KNOWN_PLATFORMS), false);
+  assert.equal(isKnownPlatform(null, KNOWN_PLATFORMS), false);
+  assert.equal(isKnownPlatform(undefined, KNOWN_PLATFORMS), false);
 });
 
-test("isoWeekKey: a late-December date can belong to the next year's week 1", () => {
-  assert.equal(isoWeekKey(new Date("2025-12-29T00:00:00Z")), "2026-W01");
-  assert.equal(isoWeekKey(new Date("2018-12-31T00:00:00Z")), "2019-W01");
+test("watchDataPoint: carries the channel as both the sampling index and a blob, plus the platform blob", () => {
+  assert.deepEqual(watchDataPoint("Weddings", "web"), {
+    indexes: ["Weddings"],
+    blobs: ["Weddings", "web"],
+    doubles: [1],
+  });
 });
 
-test("isoWeekKey: an early-January date can belong to the previous year's last week", () => {
-  assert.equal(isoWeekKey(new Date("2017-01-01T00:00:00Z")), "2016-W52");
+test("watchDataPoint: a tv watch carries the tv platform blob", () => {
+  assert.deepEqual(watchDataPoint("Weddings", "tv"), {
+    indexes: ["Weddings"],
+    blobs: ["Weddings", "tv"],
+    doubles: [1],
+  });
 });
 
-test("watchCountKey: combines the channel identifier and ISO week", () => {
-  assert.equal(watchCountKey("weddings", new Date("2026-11-18T00:00:00Z")), "weddings:2026-W47");
-});
-
-test("shouldAcceptWatch: accepts only a known channel from the allowed origin", () => {
+test("shouldAcceptWatch: accepts a known channel and platform from the allowed origin", () => {
   assert.equal(
     shouldAcceptWatch({
       origin: ALLOWED_ORIGIN,
       channelId: "weddings",
+      platform: "web",
       allowedOrigin: ALLOWED_ORIGIN,
       knownChannels: KNOWN_CHANNELS,
+      knownPlatforms: KNOWN_PLATFORMS,
     }),
     true,
   );
 });
 
-test("shouldAcceptWatch: rejects a missing or incorrect origin even for a known channel", () => {
+test("shouldAcceptWatch: rejects a missing or incorrect origin even for a known channel and platform", () => {
   assert.equal(
     shouldAcceptWatch({
       origin: null,
       channelId: "weddings",
+      platform: "web",
       allowedOrigin: ALLOWED_ORIGIN,
       knownChannels: KNOWN_CHANNELS,
+      knownPlatforms: KNOWN_PLATFORMS,
     }),
     false,
   );
@@ -93,96 +101,134 @@ test("shouldAcceptWatch: rejects a missing or incorrect origin even for a known 
     shouldAcceptWatch({
       origin: "https://evil.example",
       channelId: "weddings",
+      platform: "web",
       allowedOrigin: ALLOWED_ORIGIN,
       knownChannels: KNOWN_CHANNELS,
+      knownPlatforms: KNOWN_PLATFORMS,
     }),
     false,
   );
 });
 
-test("shouldAcceptWatch: rejects an unknown channel even from the allowed origin", () => {
+test("shouldAcceptWatch: rejects an unknown channel even from the allowed origin with a known platform", () => {
   assert.equal(
     shouldAcceptWatch({
       origin: ALLOWED_ORIGIN,
       channelId: "made-up-channel",
+      platform: "web",
       allowedOrigin: ALLOWED_ORIGIN,
       knownChannels: KNOWN_CHANNELS,
+      knownPlatforms: KNOWN_PLATFORMS,
     }),
     false,
   );
 });
 
-test("recordWatch: increments a fresh key from nothing to 1", async () => {
-  const kv = fakeKv();
-  await recordWatch(kv, "weddings:2026-W47");
-  assert.equal(kv.store["weddings:2026-W47"], "1");
+test("shouldAcceptWatch: rejects an unknown platform even for a known channel from the allowed origin", () => {
+  assert.equal(
+    shouldAcceptWatch({
+      origin: ALLOWED_ORIGIN,
+      channelId: "weddings",
+      platform: "android",
+      allowedOrigin: ALLOWED_ORIGIN,
+      knownChannels: KNOWN_CHANNELS,
+      knownPlatforms: KNOWN_PLATFORMS,
+    }),
+    false,
+  );
 });
 
-test("recordWatch: repeating increments the same key again rather than deduplicating", async () => {
-  const kv = fakeKv();
-  await recordWatch(kv, "weddings:2026-W47");
-  await recordWatch(kv, "weddings:2026-W47");
-  await recordWatch(kv, "weddings:2026-W47");
-  assert.equal(kv.store["weddings:2026-W47"], "3");
+test("recordWatch: writes one Analytics Engine data point for the channel and platform", () => {
+  const analytics = fakeAnalytics();
+  recordWatch(analytics, "Weddings", "web");
+  assert.deepEqual(analytics.recorded, [
+    { indexes: ["Weddings"], blobs: ["Weddings", "web"], doubles: [1] },
+  ]);
 });
 
-test("recordWatch: a different ISO week gets its own key, not a reused or reset one", async () => {
-  const kv = fakeKv({ "weddings:2026-W47": "5" });
-  await recordWatch(kv, "weddings:2026-W48");
-  assert.equal(kv.store["weddings:2026-W47"], "5");
-  assert.equal(kv.store["weddings:2026-W48"], "1");
+test("recordWatch: repeating writes another data point rather than aggregating client-side", () => {
+  const analytics = fakeAnalytics();
+  recordWatch(analytics, "Weddings", "web");
+  recordWatch(analytics, "Weddings", "web");
+  recordWatch(analytics, "Weddings", "tv");
+  assert.equal(analytics.recorded.length, 3);
 });
 
-test("worker.fetch: a valid Origin and known channel increments that channel's current-week counter", async () => {
-  const kv = fakeKv();
-  const env = { ALLOWED_ORIGIN, WATCH_COUNTS: kv };
+test("worker.fetch: a valid Origin, known channel, and known platform writes a data point to Analytics Engine", async () => {
+  const analytics = fakeAnalytics();
+  const env = { ALLOWED_ORIGIN, VIEWERSHIP_ANALYTICS: analytics };
   // "Weddings" (the Channel/display_name), matching what channels.generated.js
   // actually bakes in — not channels.yaml's lowercase "weddings" source key.
-  const request = postRequest({ origin: ALLOWED_ORIGIN, body: { channel: "Weddings" } });
+  const request = postRequest({ origin: ALLOWED_ORIGIN, body: { channel: "Weddings", platform: "web" } });
 
   const response = await worker.fetch(request, env);
 
   assert.equal(response.status, 204);
-  const key = watchCountKey("Weddings", new Date());
-  assert.equal(kv.store[key], "1");
+  assert.deepEqual(analytics.recorded, [
+    { indexes: ["Weddings"], blobs: ["Weddings", "web"], doubles: [1] },
+  ]);
 });
 
-test("worker.fetch: a missing Origin is rejected and increments nothing", async () => {
-  const kv = fakeKv();
-  const env = { ALLOWED_ORIGIN, WATCH_COUNTS: kv };
-  const request = postRequest({ body: { channel: "weddings" } });
+test("worker.fetch: a tv-platform watch is distinguishable from a web one in the recorded data", async () => {
+  const analytics = fakeAnalytics();
+  const env = { ALLOWED_ORIGIN, VIEWERSHIP_ANALYTICS: analytics };
 
-  const response = await worker.fetch(request, env);
+  await worker.fetch(
+    postRequest({ origin: ALLOWED_ORIGIN, body: { channel: "Weddings", platform: "tv" } }),
+    env,
+  );
 
-  assert.equal(response.status, 204);
-  assert.deepEqual(kv.store, {});
+  assert.equal(analytics.recorded.length, 1);
+  assert.equal(analytics.recorded[0].blobs[1], "tv");
 });
 
-test("worker.fetch: an incorrect Origin is rejected and increments nothing", async () => {
-  const kv = fakeKv();
-  const env = { ALLOWED_ORIGIN, WATCH_COUNTS: kv };
-  const request = postRequest({ origin: "https://evil.example", body: { channel: "weddings" } });
+test("worker.fetch: a missing Origin is rejected and writes nothing", async () => {
+  const analytics = fakeAnalytics();
+  const env = { ALLOWED_ORIGIN, VIEWERSHIP_ANALYTICS: analytics };
+  const request = postRequest({ body: { channel: "weddings", platform: "web" } });
 
   const response = await worker.fetch(request, env);
 
   assert.equal(response.status, 204);
-  assert.deepEqual(kv.store, {});
+  assert.deepEqual(analytics.recorded, []);
 });
 
-test("worker.fetch: an unknown channel identifier is rejected, creating no new KV key", async () => {
-  const kv = fakeKv();
-  const env = { ALLOWED_ORIGIN, WATCH_COUNTS: kv };
-  const request = postRequest({ origin: ALLOWED_ORIGIN, body: { channel: "made-up-channel" } });
+test("worker.fetch: an incorrect Origin is rejected and writes nothing", async () => {
+  const analytics = fakeAnalytics();
+  const env = { ALLOWED_ORIGIN, VIEWERSHIP_ANALYTICS: analytics };
+  const request = postRequest({ origin: "https://evil.example", body: { channel: "weddings", platform: "web" } });
 
   const response = await worker.fetch(request, env);
 
   assert.equal(response.status, 204);
-  assert.deepEqual(kv.store, {});
+  assert.deepEqual(analytics.recorded, []);
+});
+
+test("worker.fetch: an unknown channel identifier is rejected, writing nothing", async () => {
+  const analytics = fakeAnalytics();
+  const env = { ALLOWED_ORIGIN, VIEWERSHIP_ANALYTICS: analytics };
+  const request = postRequest({ origin: ALLOWED_ORIGIN, body: { channel: "made-up-channel", platform: "web" } });
+
+  const response = await worker.fetch(request, env);
+
+  assert.equal(response.status, 204);
+  assert.deepEqual(analytics.recorded, []);
+});
+
+test("worker.fetch: an unknown platform is rejected, writing nothing", async () => {
+  const analytics = fakeAnalytics();
+  const env = { ALLOWED_ORIGIN, VIEWERSHIP_ANALYTICS: analytics };
+  const request = postRequest({ origin: ALLOWED_ORIGIN, body: { channel: "weddings", platform: "android" } });
+
+  const response = await worker.fetch(request, env);
+
+  assert.equal(response.status, 204);
+  assert.deepEqual(analytics.recorded, []);
 });
 
 test("worker.fetch: an OPTIONS preflight gets CORS headers so the browser allows the real POST through", async () => {
-  const kv = fakeKv();
-  const env = { ALLOWED_ORIGIN, WATCH_COUNTS: kv };
+  const analytics = fakeAnalytics();
+  const env = { ALLOWED_ORIGIN, VIEWERSHIP_ANALYTICS: analytics };
   const request = new Request("https://worker.example/watch", {
     method: "OPTIONS",
     headers: { Origin: ALLOWED_ORIGIN },
@@ -195,13 +241,12 @@ test("worker.fetch: an OPTIONS preflight gets CORS headers so the browser allows
   assert.equal(response.headers.get("Access-Control-Allow-Methods"), "POST");
 });
 
-test("worker.fetch: repeating a valid POST increments the same week's key again", async () => {
-  const kv = fakeKv();
-  const env = { ALLOWED_ORIGIN, WATCH_COUNTS: kv };
+test("worker.fetch: repeating a valid POST writes another data point rather than aggregating", async () => {
+  const analytics = fakeAnalytics();
+  const env = { ALLOWED_ORIGIN, VIEWERSHIP_ANALYTICS: analytics };
 
-  await worker.fetch(postRequest({ origin: ALLOWED_ORIGIN, body: { channel: "Weddings" } }), env);
-  await worker.fetch(postRequest({ origin: ALLOWED_ORIGIN, body: { channel: "Weddings" } }), env);
+  await worker.fetch(postRequest({ origin: ALLOWED_ORIGIN, body: { channel: "Weddings", platform: "web" } }), env);
+  await worker.fetch(postRequest({ origin: ALLOWED_ORIGIN, body: { channel: "Weddings", platform: "web" } }), env);
 
-  const key = watchCountKey("Weddings", new Date());
-  assert.equal(kv.store[key], "2");
+  assert.equal(analytics.recorded.length, 2);
 });

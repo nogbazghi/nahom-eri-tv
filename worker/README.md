@@ -1,15 +1,20 @@
 # Watch counter Worker
 
-Receives an anonymous per-channel "watch" beacon from the app and increments
-a Workers KV counter keyed by (channel identifier, ISO week). Validates the
-request's Origin and the channel identifier against the known channel list;
-anything invalid is dropped silently with no error detail, since the only
-legitimate caller is the app itself (ticket #114, part of #113).
+Receives an anonymous per-channel, per-platform "watch" beacon from the app
+and writes it as an event to a Workers Analytics Engine dataset. Validates
+the request's Origin, the channel identifier against the known channel list,
+and the platform against a fixed allow-list (`web`/`tv`); anything invalid is
+dropped silently with no error detail, since the only legitimate caller is
+the app itself (ticket #114/#115, part of #113; migrated off Workers KV and
+given a platform dimension by ADR-0027, ticket #232).
 
 ## Deploy
 
-1. `npx wrangler kv namespace create WATCH_COUNTS` and put the returned id
-   into `wrangler.toml`.
+1. The `analytics_engine_datasets` binding in `wrangler.toml`
+   (`VIEWERSHIP_ANALYTICS`, dataset `nahom_eri_tv_viewership`) needs no
+   separate provisioning step — the dataset is created implicitly the first
+   time a data point is written to it. Nothing to create by hand before
+   deploying.
 2. Set `vars.ALLOWED_ORIGIN` in `wrangler.toml` to the app's real origin.
 3. `npx wrangler deploy` from this directory.
 
@@ -32,12 +37,16 @@ and commit the result.
 
 ## Weekly export's Cloudflare API access
 
-`curation/export_weekly_snapshot.py` (ticket #116) reads this namespace's
-counts via the Cloudflare REST API, not through the Worker. The weekly
-export workflow needs three repo secrets, sourced from the same account
-as the deploy steps above:
+`curation/export_weekly_snapshot.py` (ticket #116, migrated to Analytics
+Engine by ticket #232) reads this dataset's counts via Analytics Engine's
+SQL API (`POST
+https://api.cloudflare.com/client/v4/accounts/{account_id}/analytics_engine/sql`),
+not through the Worker. The weekly export workflow needs two repo secrets,
+sourced from the same account as the deploy steps above:
 
-- `CF_ACCOUNT_ID` — the account ID shown in the Cloudflare dashboard.
-- `CF_KV_NAMESPACE_ID` — the same namespace id used in `wrangler.toml`.
-- `CF_API_TOKEN` — an API token scoped to Workers KV Storage: Read for
-  this namespace only.
+- `CF_ACCOUNT_ID` — the account ID shown in the Cloudflare dashboard (same
+  value as before; reused, not replaced).
+- `CF_ANALYTICS_API_TOKEN` — an API token scoped to Account → Account
+  Analytics → Read for this account. Replaces the old `CF_API_TOKEN`
+  (Workers KV Storage: Read) and `CF_KV_NAMESPACE_ID`, neither of which is
+  used anymore now that this Worker no longer binds Workers KV.

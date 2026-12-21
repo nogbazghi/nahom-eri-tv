@@ -1,9 +1,10 @@
 name: Weekly Viewership Export
 
-# Reads this week's per-channel watch counts from the Cloudflare Worker's
-# KV store (ticket #114) and commits a JSON snapshot under curation/
-# viewership/ straight to main — ticket #116, part of #113. Kept as its
-# own workflow file, on the same schedule as the curation pipeline
+# Reads this week's per-channel, per-platform watch counts from the
+# Cloudflare Worker's Analytics Engine dataset (ticket #114/#115, migrated
+# off Workers KV by ADR-0027/ticket #232) and commits a JSON snapshot under
+# curation/viewership/ straight to main — ticket #116, part of #113. Kept
+# as its own workflow file, on the same schedule as the curation pipeline
 # (curate.yml), so a bug in one job never blocks or masks failures in the
 # other.
 
@@ -46,8 +47,7 @@ jobs:
         working-directory: curation
         env:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-          CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ANALYTICS_API_TOKEN: ${{ secrets.CF_ANALYTICS_API_TOKEN }}
         run: python3 export_weekly_snapshot.py
 
       - name: Commit snapshot directly to main

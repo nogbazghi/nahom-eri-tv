@@ -12,10 +12,16 @@ import { visibleLiveEvents } from "./live-events.js";
 import { createFavoriteToggle, getFavorites, pruneFavorites } from "./favorites-ui.js";
 import { visibleFavorites } from "./favorites.js";
 import {
+  setPlatform,
   retuneWatchTracking,
   notePlaybackPlaying,
   notePlaybackInterrupted,
 } from "./viewership-ui.js";
+
+// This is the regular web entry point (as opposed to tv-player.js, Android
+// TV's own entry point) — set once, at module load, per ADR-0027/ticket
+// #232, so viewership-ui.js's beacon can tell web watches from TV watches.
+setPlatform("web");
 
 let allVideos = [];
 let schedules = {};
