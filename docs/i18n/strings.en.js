@@ -92,6 +92,11 @@ export const strings = {
     "Nothing is downloaded, stored, or rehosted: every video plays directly from YouTube's own player, so creators keep their views and control of their uploads.",
   aboutViewershipDisclosure:
     "To help decide which channels are worth curating further, the app anonymously counts how many times each channel is watched. This is an aggregate count only — no cookie, device identifier, or anything else that could track an individual viewer is ever collected.",
+  // ticket #234, part of spec #231 (ADR-0028) — the first genuinely
+  // third-party client-side signal in this app; deliberately distinguished
+  // from the first-party viewership count just above.
+  aboutSiteAnalyticsDisclosure:
+    "The app also uses Cloudflare Web Analytics for general site-traffic visibility — page views, referrers, countries, and device/browser mix. Unlike the anonymous viewership count above, this one signal is sent directly to Cloudflare, a third party, rather than to this project's own Worker. It uses no cookie and requires no consent banner, but it is the one place a viewer's data leaves this project's own infrastructure.",
 
   // Ticket #233 (part of spec #231, ADR-0027): the TV app health signal's
   // own disclosure paragraph, parallel to aboutViewershipDisclosure above
@@ -132,6 +137,14 @@ export const strings = {
   privacyTvHealthHeading: "Anonymous Android TV app health signal",
   privacyTvHealthParagraph:
     "The Android TV app anonymously reports two kinds of trouble to the same small Cloudflare Worker above: the app's content failing to load, and an uncaught error in the loaded page. A repeated identical failure during the same app session is only counted once. These counts are kept in their own separate store from the channel-watch counter, with no stack trace, device identifier, or session identifier of any kind — just an aggregate count of how many times each kind of trouble happened that week. This is unrelated to the curation pipeline's own internal run-health tracking, which isn't about the app you use at all.",
+
+  // ticket #234, part of spec #231 (ADR-0028) — Cloudflare Web Analytics is
+  // the one genuinely third-party signal on this page; every other section
+  // here describes a first-party signal that never leaves this project's
+  // own Worker.
+  privacySiteAnalyticsHeading: "Site analytics (Cloudflare Web Analytics)",
+  privacySiteAnalyticsParagraph:
+    "The site and the Android TV app also use Cloudflare Web Analytics, a free, cookie-less analytics product, to see overall traffic shape — page views, referrers, countries, and device/browser mix. Unlike every other signal described on this page, this one is genuinely third-party: it's sent directly from your browser to Cloudflare's own analytics product, not to this project's own Worker. It uses no cookie, no fingerprinting, and requires no consent banner, but it is the one case where data about your visit leaves this project's own infrastructure entirely.",
 
   privacyYoutubeHeading: "YouTube's embedded player",
   privacyYoutubeParagraph:
