@@ -9,7 +9,7 @@ All new feature/dev work in this repo goes through the `/ask-matt` skill flow �
 5. `/code-review` as part of implementation (Standards + Spec, two axes).
 6. `/retro` after a build, especially one that went sideways.
 
-This applies in every worktree, not just the primary checkout — `/setup-matt-pocock-skills` has already been run for this repo (issue tracker, triage labels, and domain-doc layout are configured below).
+This applies in every worktree, not just the primary checkout — work on a ticket in its own sibling worktree (`../nahom-eri-tv-<ticket>`, never the primary checkout directly); `git worktree list` shows existing ones. `/setup-matt-pocock-skills` has already been run for this repo (issue tracker, triage labels, and domain-doc layout are configured below).
 
 ## Agent skills
 
