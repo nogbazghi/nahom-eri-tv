@@ -1,5 +1,8 @@
 # Watch counter Worker
 
+See [`analytics-engine-notes.md`](./analytics-engine-notes.md) for the Analytics Engine write/query
+API reference this Worker and the export scripts below are built on.
+
 Receives an anonymous per-channel, per-platform "watch" beacon from the app
 and writes it as an event to a Workers Analytics Engine dataset. Validates
 the request's Origin, the channel identifier against the known channel list,
