@@ -33,7 +33,7 @@ The shared `click`/`touchstart`/`keydown` event vocabulary treated as "the viewe
 _Avoid_: User interaction (too broad — includes things like mouse movement, which deliberately does NOT count)
 
 **Overlay control**:
-Collective term for the tappable pill buttons drawn on top of the player: the unmute pill and the Go to Live control. Distinguished from the Corner badge, which is informational rather than tappable.
+Collective term for the tappable pill buttons drawn on top of the player — currently just the Go to Live control, after the unmute pill was removed (the player no longer exposes any audio control at all; see [ADR-0025](./docs/adr/0025-no-audio-control-gesture-unlock-becomes-universal.md)). Distinguished from the Corner badge, which is informational rather than tappable.
 _Avoid_: Player button, overlay button
 
 **Player overlay**:
