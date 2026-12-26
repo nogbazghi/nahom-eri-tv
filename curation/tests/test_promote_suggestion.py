@@ -231,9 +231,53 @@ def test_comment_for_outcome_invalid_includes_the_specific_reason():
     assert "too few views" in comment
 
 
-def test_comment_for_outcome_valid_names_the_pending_file():
+def test_comment_for_outcome_valid_names_the_pending_file_and_videos_json():
     comment = promote_suggestion.comment_for_outcome("valid", detail=None, channel_key="history_aes")
     assert "history_aes.json" in comment
+    assert "videos.json" in comment
+
+
+# --- compute_videos_json_update ----------------------------------------------
+
+
+def test_compute_videos_json_update_adds_the_new_video_without_touching_other_channels():
+    existing_data = {
+        "videos": [
+            {"id": "other1", "channels": ["Weddings"], "source": "weddings"},
+            {"id": "kept1", "channels": ["History"], "source": "history_aes"},
+        ],
+        "schedules": {"Weddings": {"scheduleStart": "2026-01-01T00:00:00+00:00"}},
+    }
+    addition = {"id": "v1", "channels": ["History"], "source": "history_aes"}
+
+    updated = promote_suggestion.compute_videos_json_update(
+        existing_data, addition, display_name="History", channel_key="history_aes", is_default=False
+    )
+
+    ids_by_source = sorted(v["id"] for v in updated["videos"])
+    assert ids_by_source == ["kept1", "other1", "v1"]
+    assert "History" in updated["schedules"]
+
+
+def test_compute_videos_json_update_does_not_disturb_a_different_sources_videos_under_the_same_display_name():
+    existing_data = {
+        "videos": [
+            {"id": "eritv1", "channels": ["Sports"], "source": "sports"},
+            {"id": "diaspora1", "channels": ["Sports"], "source": "sports_diaspora"},
+        ],
+        "schedules": {},
+    }
+    addition = {"id": "v1", "channels": ["Sports"], "source": "sports_diaspora"}
+
+    updated = promote_suggestion.compute_videos_json_update(
+        existing_data, addition, display_name="Sports", channel_key="sports_diaspora", is_default=False
+    )
+
+    ids_for_sports_diaspora = sorted(
+        v["id"] for v in updated["videos"] if v["source"] == "sports_diaspora"
+    )
+    assert ids_for_sports_diaspora == ["diaspora1", "v1"]
+    assert any(v["id"] == "eritv1" for v in updated["videos"])
 
 
 # --- merge_addition_into_pending ---------------------------------------------

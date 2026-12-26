@@ -7,11 +7,15 @@ script run, deliberately, since it's rare and judgment-heavy unlike the
 scheduled discovery run). Checks the suggested video against
 blocklist.yaml and the target channel's already-stored videos before
 running it through the exact same validate_record() every automated
-candidate is held to. On pass, writes a pending Addition into
-curation/.pending/<channel_key>.json — the same shape/location
-pipeline.write_run_summary() produces for the automated pipeline — so it
-surfaces in the Curation review dashboard exactly like any other
-candidate. Never auto-closes the issue; never auto-merges.
+candidate is held to. On pass, merges the new video into
+docs/data/videos.json locally (the same way discover.py/kebire_channel.py
+do for a full channel run — see compute_videos_json_update's docstring
+for why this, not curation/.pending/, is what actually makes a promotion
+visible to anything) and records it in curation/.pending/<channel_key>.json
+as an audit trail. Committing, pushing, and opening/updating a PR for
+that change stays a manual step the maintainer does afterward — the same
+human-reviewed-PR gate every other Addition already goes through
+(ARCHITECTURE.md). Never auto-closes the issue; never auto-merges.
 
 `channel_key` (a channels.yaml key, e.g. "history_aes") is a required
 argument the maintainer supplies by hand: a Suggestion issue only names a
@@ -167,14 +171,46 @@ def comment_for_outcome(outcome, *, detail, channel_key):
             "a maintainer can still add it by hand if this reason doesn't actually apply."
         )
     return (
-        f"✅ Promoted to `curation/.pending/{channel_key}.json` as a pending Addition — "
-        "it'll surface in the Curation review dashboard like any other candidate. "
-        "This issue is not closed automatically."
+        f"✅ Validated and merged into `docs/data/videos.json` locally (and recorded in "
+        f"`curation/.pending/{channel_key}.json` as an audit trail) — not yet on any branch. "
+        "Commit this change, push it (a new branch, or the existing review branch if one is "
+        "already open), and open/update a PR the same way the automated pipeline does, so it "
+        "surfaces in the Curation review dashboard. This issue is not closed automatically."
+    )
+
+
+def compute_videos_json_update(existing_data, addition, *, display_name, channel_key, is_default):
+    """Pure — no I/O. Merges `addition` into channel_key's slice of
+    docs/data/videos.json, via pipeline.write_channel_result — the same
+    mechanism discover.py/kebire_channel.py use for a full channel run.
+    This promotion only ever adds one video, so the rest of that slice is
+    exactly whatever videos_for_channel already returns, untouched.
+
+    Getting the new video into docs/data/videos.json is what actually
+    makes it visible: GLOSSARY.md's "Addition" entry and
+    docs/curation-review-data.js's computeAdditions() both confirm the
+    Curation review dashboard diffs this file (standing branch vs. main)
+    — it never reads curation/.pending/<channel>.json, which is gitignored
+    and only ever consumed within the same CI run that writes it (see
+    curation/ARCHITECTURE.md's "End-to-end data flow"). Writing only to
+    .pending/ here would be a dead-end write: correct shape, no path to
+    ever being read back by anything.
+    """
+    current = pipeline.videos_for_channel(existing_data, display_name=display_name, source=channel_key)
+    final_videos = current + [addition]
+    return pipeline.write_channel_result(
+        existing_data,
+        display_name=display_name,
+        source=channel_key,
+        final_videos=final_videos,
+        is_default=is_default,
     )
 
 
 def merge_addition_into_pending(channel_key, addition, pending_dir=None):
-    """I/O. Merges `addition` into channel_key's existing
+    """I/O. An audit-trail record only — see compute_videos_json_update's
+    docstring for why this alone doesn't make a promotion visible
+    anywhere. Merges `addition` into channel_key's existing
     curation/.pending/<channel_key>.json (if any) — same shape/location
     pipeline.write_run_summary() produces for the automated pipeline —
     rather than overwriting other additions/removals an in-progress
@@ -207,11 +243,12 @@ def _run_gh(args):
 
 
 def promote_suggestion(issue_number, channel_key, *, api_key):
-    """I/O. The full flow ticket #259 describes: read the issue, check
-    blocklist/already-present/validate_record, write a pending Addition on
-    pass, comment the outcome either way. Untested glue, same role as
-    discover.py/kebire_channel.py's main() — compute_promotion above is
-    where the actual logic is covered."""
+    """I/O. The full flow: read the issue, check
+    blocklist/already-present/validate_record, merge into docs/data/videos.json
+    and curation/.pending/<channel_key>.json on pass, comment the outcome
+    either way. Untested glue, same role as discover.py/kebire_channel.py's
+    main() — compute_promotion/compute_videos_json_update above are where
+    the actual logic is covered."""
     body = json.loads(_run_gh(["issue", "view", str(issue_number), "--json", "body"]))["body"]
     parsed = parse_suggestion_issue_body(body)
 
@@ -266,6 +303,18 @@ def promote_suggestion(issue_number, channel_key, *, api_key):
 
     if result["outcome"] == "valid":
         merge_addition_into_pending(channel_key, result["addition"])
+        updated = compute_videos_json_update(
+            existing,
+            result["addition"],
+            display_name=display_name,
+            channel_key=channel_key,
+            is_default=cfg.get("is_default", False),
+        )
+        pipeline.write_output(updated)
+        print(
+            "docs/data/videos.json updated locally — commit, push, and open/update a PR "
+            "for it to surface in the Curation review dashboard (this script doesn't do that part)."
+        )
 
     comment = comment_for_outcome(result["outcome"], detail=result["detail"], channel_key=channel_key)
     _run_gh(["issue", "comment", str(issue_number), "--body", comment])
