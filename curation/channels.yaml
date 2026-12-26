@@ -14,10 +14,17 @@
 # Thresholds apply uniformly to freshly-discovered candidates AND to
 # previously-stored videos being re-checked on every run (see
 # curation/pipeline.py's validate_record()).
+#
+# `active` (ticket #256, part of #255): true for every entry except
+# music_post_independence_classics, which PLAN.md documents as
+# configured-but-dormant. Scoped only to the suggest-a-video form's
+# channel picker (curation/pipeline.py's load_active_channels()) — it does
+# not affect the curation pipeline's own execution, which is unchanged.
 
 weddings:
   type: search
   display_name: Weddings
+  active: true
   is_default: true
   queries:
     - "Tigrinya wedding"
@@ -34,6 +41,7 @@ weddings:
 comedy:
   type: search
   display_name: Comedy
+  active: true
   queries:
     - "Tigrinya comedy"
     - "Eritrean comedy"
@@ -44,6 +52,7 @@ comedy:
 kebire:
   type: channel
   display_name: Kebire
+  active: true
   channel_id: UCz9a7XA9oMmk3CpFnE456bQ
   text_filter: "eritrea"
   view_count_min: 0
@@ -57,6 +66,7 @@ kebire:
 podcasters:
   type: channel
   display_name: Podcasters
+  active: true
   channel_id: UCeY639opaisiHzgkLS8xZBg
   view_count_min: 0
   duration_min_sec: 120
@@ -64,6 +74,7 @@ podcasters:
 news:
   type: channel
   display_name: News
+  active: true
   channel_id: UCpPhzhCfud9ctQSJJv4Kqlw
   playlist_id: PLjrXQ8yRJDlyLOZjQ35TMIY8DRUPPcxrh
   view_count_min: 0
@@ -72,6 +83,7 @@ news:
 sports:
   type: channel
   display_name: Sports
+  active: true
   channel_id: UCpPhzhCfud9ctQSJJv4Kqlw
   playlist_id: PLjrXQ8yRJDlyS5OZoEsg0acNuCfUR3Kzp  # "Lese Sport (ለሰ ስፖርት)"
   view_count_min: 0
@@ -118,6 +130,7 @@ sports:
 sports_diaspora:
   type: search
   display_name: Sports
+  active: true
   queries:
     - "Alexander Isak"
     - "Lily Yohannes"
@@ -181,6 +194,7 @@ sports_diaspora:
 protestant:
   type: search
   display_name: Protestant
+  active: true
   queries:
     - "Pastor Goitom Gebreyonas"
     - "ፓስተር ጎይትኦም ገብረዮናስ"
@@ -217,6 +231,7 @@ protestant:
 orthodox:
   type: channel
   display_name: Orthodox
+  active: true
   channel_id: UCWSR_EcVezgodKqeYvwylyg
   text_filter: "sbket"
   text_filter_title_only: true
@@ -242,6 +257,7 @@ orthodox:
 music:
   type: channel
   display_name: Music
+  active: true
   channel_id: UCpPhzhCfud9ctQSJJv4Kqlw
   playlist_id: PLjrXQ8yRJDlwKR_fhpgNNJYAq1WWz0l7f  # "Eritrean Music"
   view_count_min: 0
@@ -278,6 +294,7 @@ music:
 music_modern:
   type: search
   display_name: "Music · Modern"
+  active: true
   queries:
     - "New Eritrean music"
     - "Eritrean music 2020s"
@@ -354,6 +371,7 @@ music_modern:
 music_liberation_era:
   type: search
   display_name: "Music · Liberation Era"
+  active: true
   queries:
     - "Eritrean EPLF revolutionary music"
     - "ባህሊ ሰውራ ኤርትራ"
@@ -364,6 +382,7 @@ music_liberation_era:
 fenkil:
   type: channel
   display_name: Fenkil
+  active: true
   channel_id: UCpPhzhCfud9ctQSJJv4Kqlw
   playlist_id: PLjrXQ8yRJDlxrxnmmg2k9vTNAtFq-N8rA  # "Fenkil (ፈንቅል)" — the big,
   # deduplicated playlist (confirmed live, 2026-11-03: 206 playlistItems
@@ -424,6 +443,7 @@ fenkil:
 fenkil_diaspora:
   type: search
   display_name: Fenkil
+  active: true
   queries:
     - "Fenkil anniversary"
     - "Fenkil celebration"
@@ -438,6 +458,7 @@ fenkil_diaspora:
 martyrs_day:
   type: channel
   display_name: Martyrs Day
+  active: true
   channel_id: UCpPhzhCfud9ctQSJJv4Kqlw
   playlist_id: PLjrXQ8yRJDlxgpLlXTxkFUmju-LC2EIHm  # "Martyr's Day (መዓልቲ ሰማእታት)" — 102 items, re-verified live at implementation time (99 at research time; growth expected, not a different playlist)
   view_count_min: 0
@@ -496,6 +517,7 @@ martyrs_day:
 martyrs_day_diaspora:
   type: search
   display_name: Martyrs Day
+  active: true
   queries:
     - "Eritrean Martyrs Day"
     - "Martyrs Day Eritrea"
@@ -506,6 +528,7 @@ martyrs_day_diaspora:
 independence_day:
   type: channel
   display_name: Independence Day
+  active: true
   channel_id: UCpPhzhCfud9ctQSJJv4Kqlw
   playlist_id: PLjrXQ8yRJDlwzezrznsesIbyBnMv_6WWB  # Eri-TV's own "Independence Day" playlist
   view_count_min: 0
@@ -554,6 +577,7 @@ independence_day:
 independence_day_diaspora:
   type: search
   display_name: Independence Day
+  active: true
   queries:
     - "Eritrean Independence Day embassy"
     - "Eritrean Independence Day community celebration"
@@ -615,6 +639,7 @@ independence_day_diaspora:
 catholic:
   type: search
   display_name: Catholic
+  active: true
   queries:
     - "Abba Yonas Yohannes Eritrean Catholic"
     - "Abba Teclezghi"
@@ -637,6 +662,7 @@ catholic:
 history_aes:
   type: channel
   display_name: History
+  active: true
   channel_id: UCERnqWppYihINkSavQXm6mQ
   view_count_min: 0
   duration_min_sec: 120
@@ -646,6 +672,7 @@ history_aes:
 history_mdre_bahri:
   type: channel
   display_name: History
+  active: true
   channel_id: UCqUhMTtMV3YGtJ1yBj01KVA
   view_count_min: 0
   duration_min_sec: 120
@@ -674,6 +701,7 @@ history_mdre_bahri:
 history_eritv:
   type: channel
   display_name: History
+  active: true
   channel_id: UCpPhzhCfud9ctQSJJv4Kqlw
   text_filter: "documentary"
   text_filter_title_only: true
@@ -723,6 +751,7 @@ history_eritv:
 music_post_independence_classics:
   type: search
   display_name: Music · Post-Independence Classics
+  active: false  # configured-but-dormant, deliberately left unactivated (PLAN.md) — ticket #256
   queries:
     - "Abraham Afewerki"
     - "Abeba Haile"
@@ -787,6 +816,7 @@ music_post_independence_classics:
 music_diaspora_artists:
   type: search
   display_name: Music · Diaspora Artists
+  active: true
   queries:
     - "Nipsey Hussle"
     - "Aminé rapper"
@@ -845,6 +875,7 @@ music_diaspora_artists:
 music_independence_day:
   type: search
   display_name: "Music · Independence Day"
+  active: true
   queries:
     - "Eritrean Independence Day"
     - "Eritrea Independence Day celebration"
@@ -876,6 +907,7 @@ music_independence_day:
 movies_hdmona:
   type: channel
   display_name: Movies
+  active: true
   channel_id: UC6quGHtVt4UW-rJgXMn1LZQ
   playlist_id: PLhoNwCH2OFpDHmkM9XZ1uFtzzgHsrVKpG  # "HDMONA FULL MOVIES"
   view_count_min: 0
@@ -902,6 +934,7 @@ movies_hdmona:
 movies_search:
   type: search
   display_name: Movies
+  active: true
   queries:
     - "Eritrean full movie"
     - "Eritrean movie"

@@ -82,6 +82,21 @@ def load_channel_display_names(path=CHANNELS_FILE):
     return sorted({entry["display_name"] for entry in config.values()})
 
 
+def load_active_channels(path=CHANNELS_FILE):
+    """The distinct set of Channel identifiers (display_name) with at
+    least one active curation source — sorted for a stable order (ticket
+    #256, part of #255). Scoped only to the suggest-a-video form's channel
+    picker; does not affect the curation pipeline's own execution.
+
+    `active` is per-entry, not per-Channel: a display_name fed by more than
+    one source (e.g. Fenkil/fenkil_diaspora) is still considered active if
+    any one of its sources is, matching load_channel_display_names' own
+    Channel-vs-source distinction. An entry with no `active` field at all
+    defaults to active, matching channels.yaml's documented default."""
+    config = load_channels_config(path)
+    return sorted({entry["display_name"] for entry in config.values() if entry.get("active", True)})
+
+
 def load_jobs_list(path=JOBS_FILE):
     """Parse jobs.yaml, return the list of script filenames."""
     with Path(path).open() as f:
