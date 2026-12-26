@@ -116,4 +116,25 @@ export const strings = {
   privacyYoutubeHeading: "ናይ YouTube ዝተጠቕለለ ፕሌየር",
   privacyYoutubeParagraph:
     "ነፍሲ ወከፍ ቪድዮ ብናይ YouTube ገዛእ ርእሱ ዝተጠቕለለ ፕሌየር እዩ ዝጻወት፡ ብቐጥታ ካብ ሰርቨራት YouTube/Google ዝጽዓን። እቲ ዝተጠቕለለ ፕሌየር፡ ካብቲ ኣብ ላዕሊ ተገሊጹ ዘሎ ፍሉይ ኮይኑ፡ ብገዛእ ርእሱ ብመሰረት ፖሊሲታት ግላዊነት YouTube ከምኡውን Google ሓበሬታ ይእክብን ይሰርሕን — Nahom Eri TV እንታይ ከም ዝእክብ ዝርእዮ ወይ ዝቆጻጸሮ ነገር የብሉን።",
+
+  // about.html's "Suggest a video" section (ticket #258, part of #255).
+  // Best-effort draft — see the reviewer note at the top of this file.
+  aboutSuggestHeading: "ቪድዮ ሓብር",
+  aboutSuggestParagraphHtml:
+    'ኣብ ሓደ ካብቶም ቻነላትና ዝግባእ ቪድዮ ትፈልጥ ዲኻ? <a href="suggest.html">ሓብሮ</a> — ሕሳብ ኣየድልን።',
+
+  // suggest.html (ticket #258, part of spec #255). Best-effort draft — see
+  // the reviewer note at the top of this file; please review before merge.
+  suggestPageHeading: "ቪድዮ ሓብር",
+  suggestPageIntro:
+    "ኣብ ሓደ ካብቶም ቻነላትና ዝግባእ ቪድዮ ትፈልጥ ዲኻ? ነቲ ቻነል ምረጽ እሞ ነቲ ናይ YouTube መላግቦ ኣብ ታሕቲ ለጥፎ — ሓደ ሰብ ክርእዮ እዩ። ምሕባር ስም-ኣልቦ እዩ፡ ከምኡውን ብኣውቶማቲክ ኣይሕተምን እዩ።",
+  suggestChannelLabel: "ቻነል",
+  suggestChannelPlaceholder: "ቻነል ምረጽ",
+  suggestChannelsLoadErrorLabel: "ቻነላት ምጽዓን ኣይተኻእለን",
+  suggestUrlLabel: "ናይ YouTube ቪድዮ መላግቦ",
+  suggestNoteLabel: "መብርሂ (ኣማራጺ)",
+  suggestSubmitLabel: "ልኣኽ",
+  suggestSuccessMessage: "ነመስግን — ክንርእዮ ኢና።",
+  suggestInvalidUrlMessage: "እዚ ናይ YouTube መላግቦ ኣይመስልን። ብኽብረትካ መላግቦ ረጋግጽ እሞ ደጊምካ ፈትን።",
+  suggestErrorMessage: "ገለ ጌጋ ተፈጢሩ። በጃኻ ደሓር ደጊምካ ፈትን።",
 };
