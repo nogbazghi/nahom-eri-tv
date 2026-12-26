@@ -67,18 +67,24 @@ async function openSuggestPage(browser, { workerStatus = 200 } = {}) {
     route.fulfill({ status: workerStatus, contentType: "application/json", body: "{}" });
   });
   await page.goto(`${baseUrl}/suggest.html`, { waitUntil: "load" });
+  // +1: the static placeholder option stays in place (never cleared), so a
+  // visitor who doesn't touch the select can't silently submit against
+  // whichever channel happened to load first.
   await page.waitForFunction(
     (count) => document.getElementById("suggest-channel").options.length === count,
-    FIXTURE_CHANNELS.length,
+    FIXTURE_CHANNELS.length + 1,
   );
   return { page, workerCalls };
 }
 
-test("the channel select lists exactly the active channels the page fetched", async () => {
+test("the channel select lists the placeholder followed by exactly the active channels the page fetched", async () => {
   const { page } = await openSuggestPage(browser);
   try {
     const optionValues = await page.$$eval("#suggest-channel option", (opts) => opts.map((o) => o.value));
-    assert.deepEqual(optionValues, FIXTURE_CHANNELS);
+    assert.deepEqual(optionValues, ["", ...FIXTURE_CHANNELS]);
+
+    const placeholderSelected = await page.$eval("#suggest-channel", (el) => el.value === "");
+    assert.ok(placeholderSelected, "the placeholder should remain selected until the visitor picks a channel");
   } finally {
     await page.close();
   }

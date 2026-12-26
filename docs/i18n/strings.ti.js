@@ -8,10 +8,13 @@
 // file, a human reviews the actual copy before merge). Please review for
 // accuracy and tone before this ships.
 //
-// Scope: index.html's chrome text (ticket #31) plus about.html's prose
-// (ticket #32) — the page's entire content, since about.html has no
+// Scope: index.html's chrome text (ticket #31), about.html's prose (ticket
+// #32), privacy.html's prose (ticket #200), and suggest.html's form copy
+// (ticket #258) — each page's entire content, since none of them have
 // separate content/data text the way index.html's video titles/channel
-// names do.
+// names do. (suggest.html's channel picker is the one exception: its
+// options are Content text, sourced from channels.yaml via
+// data/active-channels.json, not translated here.)
 export const strings = {
   // #guide-toggle (docs/app.js openGuide()/closeGuide()) — also the
   // button's static initial text in index.html.

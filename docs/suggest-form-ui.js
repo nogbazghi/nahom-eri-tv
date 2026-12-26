@@ -37,28 +37,40 @@ onLanguageChange(() => {
   if (currentStatusKey) statusEl.textContent = t(currentStatusKey);
 });
 
+function addOption(select, { value, text, disabled = false, selected = false }) {
+  const option = document.createElement("option");
+  option.value = value;
+  option.textContent = text;
+  option.disabled = disabled;
+  option.selected = selected;
+  select.appendChild(option);
+}
+
 async function loadActiveChannels() {
   try {
     const response = await fetch("data/active-channels.json");
     if (!response.ok) throw new Error(`unexpected status ${response.status}`);
     const { channels } = await response.json();
-    channelSelect.innerHTML = "";
+    // Keeps the disabled/selected placeholder (static markup in
+    // suggest.html) rather than clearing it — a visitor who never touches
+    // the select must not silently submit against whichever channel
+    // happens to load first (spec #255's Q2/Q10 unhurried-utility intent).
     for (const channel of channels) {
-      const option = document.createElement("option");
-      option.value = channel;
-      option.textContent = channel;
-      channelSelect.appendChild(option);
+      addOption(channelSelect, { value: channel, text: channel });
     }
   } catch {
     channelSelect.innerHTML = "";
-    const option = document.createElement("option");
-    option.value = "";
-    option.disabled = true;
-    option.selected = true;
-    option.textContent = t("suggestChannelsLoadErrorLabel");
-    channelSelect.appendChild(option);
+    addOption(channelSelect, { value: "", text: t("suggestChannelsLoadErrorLabel"), disabled: true, selected: true });
   }
 }
+
+// Maps decideSuggestionOutcome's three outcomes to the i18n key shown for
+// each, in one place rather than a chained conditional.
+const OUTCOME_MESSAGE_KEYS = {
+  success: "suggestSuccessMessage",
+  invalid_url: "suggestInvalidUrlMessage",
+  error: "suggestErrorMessage",
+};
 
 async function submitSuggestion(payload) {
   const response = await fetch(SUGGEST_URL, {
@@ -91,7 +103,7 @@ if (form) {
     submitButton.disabled = true;
     try {
       const outcome = await submitSuggestion(payload);
-      showStatus(outcome === "success" ? "suggestSuccessMessage" : outcome === "invalid_url" ? "suggestInvalidUrlMessage" : "suggestErrorMessage");
+      showStatus(OUTCOME_MESSAGE_KEYS[outcome]);
       if (outcome === "success") form.reset();
     } catch {
       showStatus("suggestErrorMessage");
