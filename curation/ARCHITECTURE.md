@@ -127,3 +127,27 @@ API-unit cost to the standing "Curation pipeline health" issue (#70)
   ▼
 merging the PR publishes it — GitHub Pages deploys straight from `main`
 ```
+
+## Gotcha: `curation/.pending/` is a dead end outside this same run
+
+`curation/.pending/<channel>.json` is gitignored and exists purely as this
+one run's own hand-off from "the per-channel scripts just ran" to "the
+workflow step that assembles the PR" — both steps of the *same* CI run,
+sharing the same checkout. Nothing else ever reads it: the Curation review
+dashboard (`docs/curation-review-data.js`'s `computeAdditions()`) diffs
+`docs/data/videos.json` between `main` and the open PR's branch, not
+`.pending/` — see `GLOSSARY.md`'s **Addition** entry.
+
+So if you're adding a *new* entry point into this pipeline (a manual
+promotion script, a one-off import, anything that isn't a `jobs.yaml`
+script running inside the scheduled workflow), **writing only to
+`curation/.pending/<channel>.json` produces a file nothing will ever read
+back** — correct shape, no path to visibility. To actually surface a new
+video, update `docs/data/videos.json` itself (e.g. via
+`pipeline.write_channel_result()` + `pipeline.write_output()`, the same
+calls `discover.py`/`kebire_channel.py` make), then get that change onto a
+branch a PR can be opened from — writing `.pending/` alongside it is fine
+as an audit-trail record, just never a substitute for the `videos.json`
+write. `curation/promote_suggestion.py` (ticket #259) is the worked
+example: it was shipped once writing only to `.pending/`, caught in code
+review as a dead-end write, and fixed to update `videos.json` directly.

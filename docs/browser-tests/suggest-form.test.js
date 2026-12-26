@@ -9,36 +9,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-import { fileURLToPath } from "node:url";
-import path from "node:path";
-import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
-
-const DOCS_DIR = path.resolve(fileURLToPath(import.meta.url), "../..");
-// Chromium enforces strict MIME-type checking on stylesheets — without an
-// explicit ".css" entry here, style.css gets served as
-// application/octet-stream (the fallback below) and is silently never
-// applied, which looked like every CSS rule in this test simply not
-// existing (position/clip computed to their default "auto") until this
-// was tracked down.
-const CONTENT_TYPES = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css" };
-
-function startDocsServer() {
-  return new Promise((resolve) => {
-    const server = createServer(async (req, res) => {
-      const filePath = path.join(DOCS_DIR, decodeURIComponent(new URL(req.url, "http://x").pathname));
-      try {
-        const body = await readFile(filePath);
-        res.writeHead(200, { "Content-Type": CONTENT_TYPES[path.extname(filePath)] || "application/octet-stream" });
-        res.end(body);
-      } catch {
-        res.writeHead(404);
-        res.end();
-      }
-    });
-    server.listen(0, "127.0.0.1", () => resolve(server));
-  });
-}
+import { startDocsServer } from "./test-server.js";
 
 const FIXTURE_CHANNELS = ["History", "Weddings"];
 const SUGGEST_URL = "https://nahom-eri-tv-watch-counter.nogbazghi.workers.dev/suggest";
