@@ -3,6 +3,8 @@
 // GitHub Issue via a repo-scoped token held server-side (ADR-0027) — never
 // validated or merged automatically.
 
+import { isAllowedOrigin } from "./watch-counter.js";
+
 const VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 
 export function extractYouTubeVideoId(url) {
@@ -190,7 +192,7 @@ export default {
       return genericSuccessResponse(env.ALLOWED_ORIGIN);
     }
 
-    if (request.headers.get("Origin") !== env.ALLOWED_ORIGIN) {
+    if (!isAllowedOrigin(request.headers.get("Origin"), env.ALLOWED_ORIGIN)) {
       return genericSuccessResponse(env.ALLOWED_ORIGIN);
     }
     if (isHoneypotFilled(payload.honeypot)) {
