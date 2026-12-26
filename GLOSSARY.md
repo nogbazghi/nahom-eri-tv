@@ -25,11 +25,15 @@ A player control that jumps back to "what's happening right now" and resumes pla
 _Avoid_: Live button (ambiguous with a stream's live edge)
 
 **Corner badge**:
-The channel-identity block pinned to the player's top-left corner — channel number, channel name, and the current video's title — layered on top of the video itself.
+The channel-identity block pinned to the player's top-left corner — channel number, channel name, and the current video's title — layered on top of the video itself. On phone/web and TV platforms (not the Cast receiver, which has none), it auto-hides after a few seconds of uninterrupted playback and reappears on a User gesture, on pause (staying visible for the whole paused duration), on resume, or when a new video/channel is tuned.
 _Avoid_: Channel badge (ambiguous — doesn't convey its fixed corner position over the video)
 
+**User gesture**:
+The shared `click`/`touchstart`/`keydown` event vocabulary treated as "the viewer did something" — document-wide, not scoped to any one element. Originally defined for the silent autoplay-unlock listener (ADR-0018), and reused as-is by the Corner badge's auto-hide/reveal behavior, so there's one interaction concept in the codebase rather than two overlapping ones. `keydown` alone already covers TV remote D-pad presses, since those dispatch as synthetic `keydown` events.
+_Avoid_: User interaction (too broad — includes things like mouse movement, which deliberately does NOT count)
+
 **Overlay control**:
-Collective term for the tappable pill buttons drawn on top of the player: the unmute pill and the Go to Live control. Distinguished from the Corner badge, which is informational rather than tappable.
+Collective term for the tappable pill buttons drawn on top of the player — currently just the Go to Live control, after the unmute pill was removed (the player no longer exposes any audio control at all; see [ADR-0025](./docs/adr/0025-no-audio-control-gesture-unlock-becomes-universal.md)). Distinguished from the Corner badge, which is informational rather than tappable.
 _Avoid_: Player button, overlay button
 
 **Player overlay**:
@@ -69,7 +73,7 @@ A dedicated, store-distributed packaging of the existing web guide/player for a 
 _Avoid_: Native app (implies a rebuild; these reuse the existing web codebase as-is), Smart TV app (ambiguous with a TV's own built-in apps)
 
 **Favorite**:
-A viewer's own marking of a Channel for quick return, kept only in that browser/device's storage (nothing is synced or shared). Favoriting doesn't reorganize the guide — it only pins the channel into its own section for faster access. Applies to Channel rows only; a Live event row is too short-lived to be worth favoriting.
+A viewer's own marking of a Channel for quick return, kept only in that browser/device's storage (nothing is synced or shared). Favoriting doesn't reorganize the guide — it only pins the channel into its own section for faster access. Applies to Channel rows only; a Live event row is too short-lived to be worth favoriting. How a viewer marks one varies by platform: phone/web's per-row star button vs. Android TV's long-press gesture — see Favorite toggle (TV).
 _Avoid_: Bookmark (already used elsewhere for the channel-in-URL shareability behavior, a different concept), Pin, Star (these name the UI affordance, not the concept)
 
 **Favorites section**:
@@ -98,6 +102,10 @@ _Avoid_: Player (ambiguous with the embedded video player element itself, presen
 A muted, looping autoplay of a Channel's current video, shown in place of a Channel tile's thumbnail the moment a viewer lands on it (D-pad focus or mouse hover) on the Android TV Home screen. Stops and reverts to the thumbnail the moment focus/hover moves off.
 _Avoid_: Hover preview (TV has no hover — D-pad focus is the real trigger; the name shouldn't imply a mouse-only feature)
 
+**Favorite toggle (TV)**:
+A long-press (~600ms, matching Android's own native long-press convention) on Center/Enter while a Channel tile is focused — the Android TV Home screen's equivalent of phone/web's per-row star button, which has no tile-grid analogue of its own. A normal short press still opens the Player screen, unchanged. Instant and silent, same as phone/web's toggle (no confirmation dialog); every tile shows a persistent star badge reflecting current favorited state (reusing phone/web's existing icon), and the tile's accessible name updates the same way phone/web's `addToFavoritesAriaLabel`/`removeFromFavoritesAriaLabel` does. No onboarding hint ships for it — long-press-to-favorite is treated as a familiar enough convention from other TV apps already. See [ADR-0026](./docs/adr/0026-android-tv-favoriting-is-a-long-press-on-the-tile.md).
+_Avoid_: Long-press (names the gesture only, not the feature it triggers), Star button (phone/web's term for an actual separate control — this is a gesture on the tile itself, not a second focusable element)
+
 ### Viewership
 
 **Viewership count**:
@@ -113,6 +121,10 @@ _Avoid_: Analytics dashboard (there isn't one — the committed file is read dir
 **Addition**:
 A newly discovered video that passed a channel rule's validation and was proposed to join that channel's lineup — `curation/ARCHITECTURE.md`'s pipeline-level term for the record. An Addition's data is the same video record that lands in `docs/data/videos.json`; the Curation review dashboard identifies the current run's Additions by diffing the standing branch's `videos.json` against `main`'s, keyed by `(id, source)` — not by reading `curation/.pending/<channel>.json`, which is transient, gitignored, and never committed to any branch. Once an Addition is in the Curation review dashboard being individually decided on, call it a Curation candidate instead.
 _Avoid_: New video, discovered video
+
+**Suggestion**:
+A publicly-submitted proposal — a YouTube video URL, a target existing Channel, and an optional free-text note — captured anonymously via the in-app suggestion form and landed as a GitHub issue (`needs-triage` + `public-submission`), not yet validated against anything. Distinct from an Addition: a Suggestion only becomes a candidate for one once a maintainer manually promotes it by running the same `validate_record()` check the automated pipeline uses, against its named target Channel's rules — never automatically. New-Channel ideas aren't modeled as Suggestions at all (no ad-hoc-channel concept exists in `channels.yaml`); they're just a free-text note for a maintainer to act on by hand.
+_Avoid_: Addition (an Addition has already passed validation; a Suggestion hasn't), Submission (fine as a casual synonym, but "Suggestion" is the canonical term to pair against Addition/Curation candidate)
 
 **Curation run**:
 The additions and removals bundled into the standing branch's currently open review Pull Request, produced by one execution of the scheduled curation pipeline. The dashboard only ever has one Curation run to show at a time — a pipeline execution that finds a review already in progress skips updating the branch rather than queuing a second one.

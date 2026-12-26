@@ -1,10 +1,14 @@
 name = "nahom-eri-tv-watch-counter"
-main = "watch-counter.js"
+main = "index.js"
 compatibility_date = "2024-11-01"
 
 kv_namespaces = [
-  { binding = "WATCH_COUNTS", id = "1676424e388d430eb871d19a21d5994c" }
+  { binding = "WATCH_COUNTS", id = "1676424e388d430eb871d19a21d5994c" },
+  { binding = "SUGGESTIONS", id = "REPLACE_WITH_REAL_NAMESPACE_ID" }
 ]
 
 [vars]
 ALLOWED_ORIGIN = "https://nogbazghi.github.io"
+GITHUB_REPO = "nogbazghi/nahom-eri-tv"
+
+# GITHUB_TOKEN is a secret, not a var — see README.md's Deploy section.
