@@ -46,6 +46,15 @@ let guideOpen = false;
 // Channel list section's rows from it; never written anywhere but the
 // input's own "input" listener and the reset points below.
 let channelFilterQuery = "";
+// The Channel list section row (by channel name) that currently holds
+// keyboard focus, or null — ticket #262, part of spec #248. renderGuide()
+// rebuilds every row from scratch on each keystroke, destroying whatever DOM
+// node guideNav had focused, and nav.js exposes no getter for its own
+// focusedIndex — so this is the only record of "the row guideNav currently
+// considers focused" that survives a re-render. Kept in sync by the focusin
+// listener below; read by the filter input's "input" listener to recover
+// focus afterwards.
+let focusedChannelListName = null;
 let playerReady = false;
 // True while a Cast session is active and the remote view (#casting-view)
 // is showing in place of the local player/guide (ticket #40, part of spec
@@ -451,9 +460,7 @@ function renderLiveEventRow(event, nowMs) {
 // the same dataset.channel).
 function onFavoriteToggled(channelName) {
   renderGuide();
-  guideNav.focusWhere(
-    (row) => row.dataset.channel === channelName && !row.closest(".guide-favorites"),
-  );
+  guideNav.focusWhere((row) => isChannelListRow(row) && row.dataset.channel === channelName);
 }
 
 // Builds one guide row for a Channel — the shared markup/behavior between a
@@ -609,6 +616,43 @@ function clearChannelFilter() {
   guideFilterInput.value = "";
   guideFilterClear.hidden = true;
   renderGuide();
+}
+
+// True for a row that's the full channel list's own copy — excludes both the
+// Favorites section's copy of a favorited channel and Live event rows
+// (neither has a plain dataset.channel sitting outside .guide-favorites) —
+// ticket #262, part of spec #248. onFavoriteToggled() drew this same
+// distinction inline before this ticket; now shared since the filter
+// hand-off/recovery below needs it too.
+function isChannelListRow(row) {
+  return Boolean(row.dataset.channel) && !row.closest(".guide-favorites");
+}
+
+function channelListRows() {
+  return Array.from(guideRows.querySelectorAll(".guide-row[data-channel]")).filter(isChannelListRow);
+}
+
+// Restores keyboard focus after a Channel filter keystroke re-renders the
+// guide out from under whatever row guideNav had focused — ticket #262, part
+// of spec #248. Re-focuses the same channel if it still matches the new
+// query; otherwise lands on the first still-visible matching row, reusing
+// the same guideNav.focusWhere(...) pattern onFavoriteToggled() uses after
+// its own re-render, so focus never appears to vanish onto a row that's no
+// longer there. A no-op unless a Channel list row held focus before this
+// keystroke (e.g. focus is still in the filter input itself), or the query
+// now matches no channels at all — guideNav.focusWhere(...) falls back to
+// the globally-first row (nav.js), which could be a Live event/Favorites
+// row outside the Channel list section entirely, so that call is skipped
+// rather than risk landing focus there.
+function recoverChannelListFocus() {
+  const name = focusedChannelListName;
+  if (!name) return;
+  const rows = channelListRows();
+  if (rows.length === 0) return;
+  const stillVisible = rows.some((row) => row.dataset.channel === name);
+  guideNav.focusWhere((row) =>
+    stillVisible ? isChannelListRow(row) && row.dataset.channel === name : isChannelListRow(row)
+  );
 }
 
 function toggleGuide() {
@@ -831,18 +875,45 @@ guideFilterInput.addEventListener("input", () => {
   channelFilterQuery = guideFilterInput.value;
   guideFilterClear.hidden = channelFilterQuery.length === 0;
   renderGuide();
+  recoverChannelListFocus();
 });
 guideFilterInput.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape") return;
-  // Clears the filter rather than bubbling to the global Escape handler
-  // below, which closes the whole guide — the two are different actions
-  // (ticket #261, part of spec #248).
-  event.stopPropagation();
-  clearChannelFilter();
+  if (event.key === "Escape") {
+    // Clears the filter rather than bubbling to the global Escape handler
+    // below, which closes the whole guide — the two are different actions
+    // (ticket #261, part of spec #248).
+    event.stopPropagation();
+    clearChannelFilter();
+    return;
+  }
+  if (event.key === "ArrowDown" || event.key === "Enter") {
+    // Hands keyboard focus off to guideNav, landing on the first visible
+    // matching row in the Channel list section — ticket #262, part of spec
+    // #248. Stopped from bubbling so the global ArrowDown handler further
+    // down doesn't also guideNav.move(1) on the very same keypress. A no-op
+    // when nothing in the Channel list section currently matches (e.g. "No
+    // channels match") — guideNav.focusWhere(...) would otherwise fall back
+    // to the globally-first row (nav.js), which could be a Live event or
+    // Favorites row outside the Channel list section entirely.
+    event.preventDefault();
+    event.stopPropagation();
+    if (channelListRows().length > 0) {
+      guideNav.focusWhere(isChannelListRow);
+    }
+  }
 });
 guideFilterClear.addEventListener("click", () => {
   clearChannelFilter();
   guideFilterInput.focus();
+});
+
+// Tracks which Channel list row (if any) currently holds keyboard focus —
+// ticket #262, part of spec #248 — so a later filter keystroke can recover
+// it (see recoverChannelListFocus() above) even though renderGuide() will
+// have destroyed the actual focused DOM node by then.
+guideRows.addEventListener("focusin", (event) => {
+  const row = event.target.closest(".guide-row");
+  focusedChannelListName = row && isChannelListRow(row) ? row.dataset.channel : null;
 });
 
 // Dispatched by cast-sender.js (ticket #39/#40) on every Cast session
