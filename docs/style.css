@@ -560,6 +560,53 @@ main {
   border-top: 1px solid var(--border);
 }
 
+/* Channel filter bar (ticket #261, part of spec #248) — always visible atop
+   the guide panel, above #guide-rows (Live events/Favorites included). */
+.guide-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.9rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.guide-filter-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: inherit;
+  font-size: 0.9rem;
+}
+
+.guide-filter-clear {
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* Same `[hidden]`-vs-author-styles conflict as .btn-cast above: .touch-
+   target's `display: inline-flex` outranks the UA stylesheet's `[hidden] {
+   display: none }`, so restate display:none here so [hidden] actually
+   hides this button. */
+.guide-filter-clear[hidden] {
+  display: none;
+}
+
+.guide-filter-empty {
+  padding: 0.8rem 0.9rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-align: center;
+  border-bottom: 1px solid var(--border);
+}
+
 /* Favorites section (ticket #93, part of spec #89) — a pinned group of
    .guide-row copies ahead of the full channel list. nav.js's getItems()
    already walks every .guide-row under #guide-rows via querySelectorAll

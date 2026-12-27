@@ -60,6 +60,7 @@ export function onLanguageChange(callback) {
 //     trusted, developer-authored strings (see strings.en.js/strings.ti.js),
 //     never from visitor input.
 //   - [data-i18n-aria-label]: the aria-label attribute.
+//   - [data-i18n-placeholder]: the placeholder attribute (ticket #261).
 function applyStaticTranslations() {
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     el.textContent = t(el.dataset.i18n);
@@ -69,6 +70,9 @@ function applyStaticTranslations() {
   });
   document.querySelectorAll("[data-i18n-aria-label]").forEach((el) => {
     el.setAttribute("aria-label", t(el.dataset.i18nAriaLabel));
+  });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+    el.setAttribute("placeholder", t(el.dataset.i18nPlaceholder));
   });
 }
 

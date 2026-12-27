@@ -21,6 +21,14 @@ export const strings = {
   nowLabel: "NOW",
   nothingScheduledLabel: "Nothing scheduled",
 
+  // Channel filter (docs/app.js + docs/guide-filter.js, ticket #261, part of
+  // spec #248) — a text input always visible atop the Guide panel, filtering
+  // the full Channel list section only (Live events/Favorites untouched).
+  searchChannelsLabel: "Search channels",
+  searchChannelsPlaceholder: "Search channels",
+  clearChannelFilterAriaLabel: "Clear channel search",
+  noChannelsMatchLabel: "No channels match",
+
   // Per-row favorite toggle (docs/favorites-ui.js), ticket #92, part of #89.
   // State-dependent — which one shows depends on whether the channel is
   // already favorited.
