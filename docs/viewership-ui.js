@@ -20,8 +20,23 @@ import {
 // The deployed Worker from ticket #114 (see worker/README.md).
 const WATCH_BEACON_URL = "https://nahom-eri-tv-watch-counter.nogbazghi.workers.dev";
 
+// Set once, near the top of whichever entry point (app.js or tv-player.js)
+// causes this module to load — see setPlatform(). app.js and tv-player.js
+// are separate HTML entry points that never co-load on the same page, so a
+// module-level value set once at import time is safe: this module is never
+// shared live between a "web" and a "tv" caller within one page load.
+let platform = null;
+
 let state = createViewershipState();
 let timer = null;
+
+// Called once, near the top of app.js ("web") or tv-player.js ("tv"), so
+// this module knows which platform's beacons it's sending without
+// hardcoding either literal here — hardcoding one here would be wrong for
+// whichever entry point didn't write it (ADR-0027, ticket #232).
+export function setPlatform(value) {
+  platform = value;
+}
 
 function clearPendingTimer() {
   if (timer !== null) {
@@ -78,6 +93,6 @@ function sendBeacon(channelIdentifier) {
   fetch(WATCH_BEACON_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(watchBeaconPayload(channelIdentifier)),
+    body: JSON.stringify(watchBeaconPayload(channelIdentifier, platform)),
   }).catch(() => {});
 }

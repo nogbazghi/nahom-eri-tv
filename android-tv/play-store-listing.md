@@ -83,7 +83,9 @@ but every answer should be consistent with targeting Teen (13+), not
 
 ## Data Safety section
 
-The app collects no personally identifiable information. Specifically:
+The app collects no accounts, ads, or payment data, and only one piece of
+data that could ever be tied to an individual: feedback a viewer chooses to
+send, which is never required to use the app. Specifically:
 
 - **No accounts.** The app has no sign-up, sign-in, or user-identity
   concept of any kind.
@@ -100,22 +102,38 @@ The app collects no personally identifiable information. Specifically:
   agent, device identifier, cookie, or any other field is read or stored
   alongside that channel name — it cannot be tied back to an individual
   viewer or device.
+- **Viewer feedback (ticket #226, part of spec #224), sent only if the
+  viewer chooses to:** on Android TV, a voice recording (capped at 60
+  seconds, never transcribed); the submission always carries platform and
+  the current channel/page as context, but no accompanying contact field
+  is offered on this platform. No identity is required to send one — this
+  is the one data type collected that is genuinely tied to an individual
+  submission (the recording itself), but it is never linked to an account,
+  a persistent device identifier, or any other app data, and it is
+  automatically deleted 90 days after it's sent. (Phone/web's own text
+  + optional-email feedback form is a separate, non-Android-TV surface and
+  isn't itself part of this app's Data Safety disclosure, but is disclosed
+  on the same privacy-policy page below for consistency.)
 - **Third-party processing outside this app's control:** every video
   plays through YouTube's own embedded IFrame player, which independently
   processes data under YouTube's/Google's own privacy policies — not
   something this app's Data Safety answers can speak to beyond disclosing
   that the embed is there.
 
-So, answered against Play Console's Data Safety categories: no data types
-are collected beyond the one anonymous aggregate app-interaction signal
-described above; nothing is shared with third parties (YouTube's
-processing is of embedded playback itself, not data shared by this app);
-no data is user-identifiable; and all collected data (the local favorites/
-language keys) can be erased simply by clearing the device's app storage,
-since nothing is retained server-side tied to a user.
+So, answered against Play Console's Data Safety categories: the app
+collects audio data (a Voice note) only when the viewer explicitly chooses
+to send feedback, not automatically or in the background; this is
+functional/app-support purpose only (not shared with third parties, not
+used for advertising or analytics); it is deletable by the viewer simply
+by not sending feedback, and is deleted server-side automatically after 90
+days regardless. Every other data type remains as before: no data beyond
+the one anonymous aggregate watch signal is collected automatically;
+nothing is shared with third parties; no automatically-collected data is
+user-identifiable; and the local favorites/language keys remain erasable
+simply by clearing the device's app storage.
 
 Full detail is also disclosed on the hosted privacy-policy page
-(`docs/privacy.html`, ticket #200 —
+(`docs/privacy.html`, ticket #200, updated for feedback by ticket #226 —
 [https://nogbazghi.github.io/nahom-eri-tv/privacy.html](https://nogbazghi.github.io/nahom-eri-tv/privacy.html)),
 which this Data Safety section's answers must stay consistent with.
 

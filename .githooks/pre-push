@@ -1,7 +1,8 @@
 #!/bin/sh
 #
-# Runs the same checks CI runs (node --test, pytest) before a push is
-# allowed to proceed. Activated repo-wide via:
+# Runs the same checks CI runs — node --test for docs/ and worker/, the
+# browser-tests Playwright suite, and pytest — before a push is allowed to
+# proceed. Activated repo-wide via:
 #
 #   git config core.hooksPath .githooks
 #
@@ -12,8 +13,12 @@ set -e
 repo_root=$(git rev-parse --show-toplevel)
 cd "$repo_root"
 
-echo "pre-push: node --test"
-node --test docs/*.test.js
+echo "pre-push: node --test (docs + worker)"
+node --test docs/*.test.js worker/*.test.js
+
+echo "pre-push: browser-tests"
+(cd docs && npm ci && npx playwright install --with-deps chromium)
+node --test docs/browser-tests/*.test.js
 
 echo "pre-push: pytest"
 pytest curation/tests/

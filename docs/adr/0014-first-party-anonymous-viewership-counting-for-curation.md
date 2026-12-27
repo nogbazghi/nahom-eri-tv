@@ -19,3 +19,5 @@ status: accepted
 - This repo is public, so the weekly counts are visible to anyone via git history regardless of which directory they live in — accepted because the data is aggregate and anonymous, the same risk class as publishing view counts. Keeping the file out of `docs/` only avoids serving it as part of the live site; it does not make it private.
 - Cloudflare Workers KV's free tier caps writes at 1,000/day; if the app is ever popular enough to exceed that, the fix is batching writes or a different store, not something to engineer against pre-emptively.
 - Any future want for session-level, per-viewer, or time-of-day detail is explicitly out of scope here and would need its own trade-off discussion, same as this one was for ADR 0008.
+
+**Note (see [ADR-0027](./0027-tv-app-health-signal-and-platform-tagged-viewership-on-analytics-engine.md)):** the Workers KV backing store described above was later migrated to Workers Analytics Engine, and the counter gained a platform dimension (web vs. Android TV). The decision made here — first-party, anonymous, aggregate-only, narrow to viewership — still holds in full; only the storage mechanism changed.

@@ -163,14 +163,7 @@ def run_channel(channel_key, entry, api_key, blocked_ids, existing_data):
         for v in result["additions"]:
             v["tags"] = [tag]
 
-    updated = pipeline.write_channel_result(
-        existing_data,
-        display_name=display_name,
-        source=channel_key,
-        final_videos=result["final_videos"],
-        is_default=entry.get("is_default", False),
-    )
-    call_counts = pipeline.merge_call_counts(
+    result["api_calls"] = pipeline.merge_call_counts(
         result["api_calls"],
         {
             "channels.list": channels_list_call_count(entry),
@@ -178,12 +171,7 @@ def run_channel(channel_key, entry, api_key, blocked_ids, existing_data):
             "videos.list": text_filter_calls,
         },
     )
-    pipeline.write_run_summary(channel_key, result["additions"], result["removals"], api_calls=call_counts)
-    print(
-        f"{display_name}: {len(result['additions'])} added, "
-        f"{len(result['removals'])} removed, {len(result['final_videos'])} total"
-    )
-    return updated, call_counts
+    return result
 
 
 def main():
@@ -202,8 +190,22 @@ def main():
 
     run_call_counts = {}
     for channel_key, entry in channel_entries.items():
-        existing_data, call_counts = run_channel(channel_key, entry, api_key, blocked_ids, existing_data)
-        run_call_counts = pipeline.merge_call_counts(run_call_counts, call_counts)
+        result = run_channel(channel_key, entry, api_key, blocked_ids, existing_data)
+        existing_data = pipeline.write_channel_result(
+            existing_data,
+            display_name=entry["display_name"],
+            source=channel_key,
+            final_videos=result["final_videos"],
+            is_default=entry.get("is_default", False),
+        )
+        pipeline.write_run_summary(
+            channel_key, result["additions"], result["removals"], api_calls=result["api_calls"]
+        )
+        run_call_counts = pipeline.merge_call_counts(run_call_counts, result["api_calls"])
+        print(
+            f"{entry['display_name']}: {len(result['additions'])} added, "
+            f"{len(result['removals'])} removed, {len(result['final_videos'])} total"
+        )
 
     pipeline.write_output(existing_data)
     pipeline.print_run_estimate(run_call_counts)

@@ -4,10 +4,10 @@
 // docs/cast-sender.js (ticket #39, part of spec #35). The receiver also has
 // its own D-pad-navigable channel menu and remote playback controls. It
 // reuses
-// the same shared modules app.js uses for position math
-// (schedule.js) and offline/error messaging (offline-message.js) so the two
-// surfaces can never drift out of sync or duplicate buggy math.
-import { selectLineupMessage } from "./offline-message.js";
+// the same shared modules app.js uses for position math (schedule.js) and
+// fetch/offline-message sequencing (lineup-loader.js) so the two surfaces
+// can never drift out of sync or duplicate buggy math.
+import { watchLineup } from "./lineup-loader.js";
 import { t } from "./i18n-ui.js";
 import { currentPosition, videosForChannel } from "./schedule.js";
 import { TUNE_NAMESPACE, TUNE_MESSAGE_TYPE } from "./cast-protocol.js";
@@ -23,9 +23,12 @@ let currentIndex = -1;
 let player = null;
 let playerReady = false;
 
-// Outcome of the most recent loadLineup() attempt — "success" or "error".
-// Paired with navigator.onLine by selectLineupMessage() to decide whether
-// to show the offline/error message instead of playing.
+// Outcome of the most recent lineup-loader.js fetch cycle — "success" or
+// "error". Paired with navigator.onLine by selectLineupMessage() (inside
+// lineup-loader.js) to decide whether to show the offline/error message
+// instead of playing. Set from onLineupMessage() below, lineup-loader.js's
+// own status arg (computed once there, as the single source of truth for
+// this).
 let lineupStatus = "success";
 
 // A channel requested via a "tune" message that arrived before both the
@@ -44,27 +47,20 @@ const channelMenu = createReceiverChannelMenu({
   onSelectChannel: tuneToChannel,
 });
 
-// Fetches the live lineup. Never throws — a network failure or a bad
-// response is recorded in lineupStatus instead, mirroring app.js's
-// loadLineup().
-async function loadLineup() {
-  try {
-    const res = await fetch("data/videos.json", { cache: "no-store" });
-    if (!res.ok) throw new Error(`videos.json responded with ${res.status}`);
-    const data = await res.json();
-    allVideos = data.videos || [];
-    schedules = data.schedules || {};
-    channelNames = Object.keys(schedules);
-    channelMenu.render(
-      channelNames.map((name) => ({
-        name,
-        available: isChannelAvailable(videosForChannel(allVideos, name)),
-      }))
-    );
-    lineupStatus = "success";
-  } catch (err) {
-    lineupStatus = "error";
-  }
+// lineup-loader.js's onData hook: fires only on a successful fetch. Renders
+// the channel menu here (rather than gating it on applyLineupState's "no
+// message" check, same as the old hand-rolled loadLineup() didn't gate it
+// either) so the menu reflects the latest lineup as soon as it's fetched.
+function onLineupData(data) {
+  allVideos = data.videos;
+  schedules = data.schedules;
+  channelNames = Object.keys(schedules);
+  channelMenu.render(
+    channelNames.map((name) => ({
+      name,
+      available: isChannelAvailable(videosForChannel(allVideos, name)),
+    }))
+  );
 }
 
 function pickDefaultChannel() {
@@ -82,11 +78,12 @@ function hideMessage() {
   messageEl.hidden = true;
 }
 
-// Called once loadLineup() has settled. Shows the shared offline/error
-// message when the fetch itself failed or the browser is offline;
-// otherwise lets playback start.
-function applyLineupState() {
-  const message = selectLineupMessage({ online: navigator.onLine, status: lineupStatus });
+// lineup-loader.js's onMessage hook: fires after every fetch cycle. Shows
+// the shared offline/error message when the fetch itself failed or the
+// browser is offline; otherwise lets playback start.
+function onLineupMessage(message, status) {
+  lineupStatus = status;
+
   if (message) {
     showMessage(t(message));
     return;
@@ -213,14 +210,10 @@ if (window.__ytIframeApiReady) {
   window.onYouTubeIframeAPIReady = initYouTubePlayer;
 }
 
-// Auto-recovery: when connectivity returns, reload the schedule with no
-// manual refresh possible on a receiver — same as app.js's "online"
-// listener (ticket #9).
-window.addEventListener("online", () => {
-  loadLineup().then(applyLineupState);
-});
-
-loadLineup().then(applyLineupState);
+// Fetches the lineup, decides the offline/error message, and auto-recovers
+// on the browser's "online" event — same as app.js, via lineup-loader.js
+// (ticket #9's original behavior, consolidated by #237).
+watchLineup({ onData: onLineupData, onMessage: onLineupMessage });
 
 // Cast Receiver SDK wiring (ticket #39): listens for the "tune" message
 // docs/cast-sender.js sends on session start, and starts the receiver

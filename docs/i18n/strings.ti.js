@@ -30,6 +30,11 @@ export const strings = {
   addToFavoritesAriaLabel: "ናብ ፍሉያት ወስኽ",
   removeFromFavoritesAriaLabel: "ካብ ፍሉያት ኣልግስ",
 
+  // Android TV Home screen's own favorite-toggle (docs/tv-home.js, ticket
+  // #221/ADR-0026). Best-effort draft — see the reviewer note at the top
+  // of this file.
+  favoritedStateAriaLabel: "ፍሉይ",
+
   // Favorites section heading (docs/app.js buildFavoritesSection()), ticket
   // #93, part of #89. Best-effort draft — see the reviewer note at the top
   // of this file.
@@ -43,11 +48,6 @@ export const strings = {
 
   // Corner badge empty state (docs/app.js showEmptyState()).
   nothingInLineupLabel: "ገና ኣብ መስርዕ የለን",
-
-  // #unmute (docs/app.js toggleMute()) — also the button's static initial
-  // text in index.html (the player starts muted).
-  tapToMuteLabel: "🔊 ድምጺ ንምጥፋእ ጠውቕ",
-  tapToUnmuteLabel: "🔇 ድምጺ ንምክፋት ጠውቕ",
 
   // #go-live (docs/app.js goLive()) — also the button's static initial text
   // in index.html (ticket #55, part of #46).
@@ -90,6 +90,15 @@ export const strings = {
     "ዋላ ሓንቲ ኣይወርድን፡ ኣይተዓቅብን፡ ወይ ዳግም ኣይስራዕን፦ ነፍሲ ወከፍ ቪድዮ ብቐጥታ ካብቲ ናይ YouTube ገዛእ ርእሱ ፕሌየር እዩ ዝጻወት፡ ስለዚ ፈጠርቲ ርኢቶታቶምን ቁጽጽር ናይቲ ዝሰቐልዎ ትሕዝቶን ይሕልዉ።",
   aboutViewershipDisclosure:
     "ኣየናይ ቻነል ተወሳኺ ኣቓልቦ ከም ዝግብኦ ንምውሳን፡ እዛ ኣፕሊኬሽን ነፍሲ ወከፍ ቻነል ክንደይ ግዜ ይርአ ከም ዘሎ ብስም ዘይብሉ መገዲ ትቖጽር። እዚ ጠቕላላ ቑጽሪ ጥራይ እዩ፡ ንሓደ ውልቀ ተዓዛባይ ዝልለ ዝገብር ኩኪ፡ መለለዪ መሳርሒ፡ ወይ ካልእ ነገር ከቶ ኣይእከብን።",
+  // ticket #234, part of spec #231 (ADR-0028). Best-effort draft — see the
+  // reviewer note at the top of this file; please review before merge.
+  aboutSiteAnalyticsDisclosure:
+    "እዛ ኣፕሊኬሽን ከምኡ'ውን Cloudflare Web Analytics ንሓፈሻዊ ምንቅስቓስ ናይቲ ወብሳይት ትጥቀም — ጠቕላላ ምርኣይ ገጻት፡ ካበይ ከም ዝመጹ፡ ሃገራት፡ ከምኡውን ዓይነት መሳርሒ/ብራውዘር። ብዘይካ'ቲ ኣብ ላዕሊ ተገሊጹ ዘሎ ናይ ቻነል ተዓዘብቲ ቑጽሪ፡ እዚ ምልክት እዚ ብቐጥታ ናብ Cloudflare (ሳልሳይ ወገን) እዩ ዝልኣኽ፡ ኣይኮነን ናብዚ ፕሮጀክት ገዛእ ርእሱ Worker። ዋላ ሓንቲ ኩኪ ኣይጥቀምን፡ ከምኡውን ናይ ፍቓድ ባነር ኣየድልዮን፡ ግን እዚ እቲ ጥራይ ቦታ እዩ ሓበሬታ ብዛዕባ ምብጻሕኩም ካብዚ ፕሮጀክት ትሕዝቶ ወጻኢ ዝኸይድ።",
+
+  // Ticket #233 (part of spec #231, ADR-0027). Best-effort draft — see the
+  // reviewer note at the top of this file; please review before merge.
+  aboutTvHealthDisclosure:
+    "ኣብ Android TV ኣፕሊኬሽን፡ ክልተ ዝጋገዩ ነገራት እውን ብስም ዘይብሉ መገዲ ንቖጽር፦ ትሕዝቶ ኣፕሊኬሽን ክጽዓን ዘይምኽኣሉን ኣብ ገጽ ውሽጢ ዘጋጥም ጌጋን። እዚ ጠቕላላ ቑጽሪ ጥራይ እዩ፡ መለለዪ ናይ ምስራሕ ዝርዝር (stack trace)፡ መለለዪ መሳርሒ፡ ወይ ንመሳርሕኻ ዝልለ ዝገብር ካልእ ነገር ከቶ ኣይእከብን። እዚ ካብቲ ናይ ምህርቲ መስርሕ (curation pipeline) ገዛእ ርእሱ ውሽጣዊ ኣካይዳ ጥዕና ፍሉይን ዘይተኣሳሰርን እዩ፡ ብዛዕባ እታ እትጥቀምላ ኣፕሊኬሽን ኣይኮነን።",
 
   aboutWhoItsForHeading: "ንመን እዩ",
   aboutWhoItsForParagraph:
@@ -97,7 +106,7 @@ export const strings = {
 
   aboutHowToUseHeading: "ብኸመይ ትጥቀመሉ",
   aboutUnmuteInstructionHtml:
-    "ጥራይ ክፈቶ — ቻነል ብቕጽበት ይጅምር፡ ብመጀመርታ ብዘይ ድምጺ። ነቲ ናይ ድምጺ መኽፈቲ መልጎም ጠውቕ (ወይ <kbd>M</kbd> ጠውቕ) ድምጺ ንምክፋት።",
+    "ጥራይ ክፈቶ — ቻነል ብቕጽበት ምስ ድምጺ ይጅምር። ብራውዘርካ ምስ ገጽ ከይተራኸብካ ምጅማር እንተዘይፈቒዱ፡ ኣብ ዝኾነ ቦታ (ወይ ዝኾነ መልጎም) ሓንሳብ ጠውቕ ምእንቲ ክጅምር።",
   aboutGuideInstructionHtml:
     "እንታይ ይካየድ ከምዘሎ ንምርኣይ ወይ ቻነል ንምቕያር፡ ነቲ መደብ ክፈቶ — ኣብቲ ናይ ስራሕ መሳርሒ <strong>መደብ</strong> ጠውቕ (ወይ <kbd>G</kbd> ጠውቕ)፡ ድሕርዚ ናብ ላዕሊ/ታሕቲ ዝቕይር ወይ ቀጥ ዝበለ ምንቅስቓስ ተጠቒምካ ኣብ መንጎ ቻነላት ንቀሳቐስ፡ ከምኡውን <kbd>Enter</kbd> ጠውቕ (ወይ ተንከፍ፡ ወይ ናብ የማን ኣንቀሳቕስ) ንምጽምባር። <kbd>Esc</kbd> ጠውቕ ነቲ መደብ ንምዕጻው።",
   aboutGoLiveInstructionHtml:
@@ -115,6 +124,18 @@ export const strings = {
   privacyWatchBeaconHeading: "ስም-ኣልቦ ናይ ቻነል ተዓዘብቲ መቑጸሪ",
   privacyWatchBeaconParagraph:
     "ኣየናይ ቻነል ተወሳኺ ኣቓልቦ ከም ዝግብኦ ንምውሳን፡ እዛ ኣፕሊኬሽን ንቐጻሊ ግዜ ቻነል ምስ ረኣኻ ሓደ ስም-ኣልቦ ምልክት ትልእኽ፦ ጥራይ ስም እቲ ቻነል፡ ካልእ ዋላ ሓንቲ የብሉን። እዚ ናብ ሓደ ንእሽቶ Cloudflare Worker ንሕና ንኻየዶ ዝልኣኽ ኮይኑ፡ እቲ ጠለብ ካብዛ ገጽ ከም ዝመጸን እቲ ቻነል ሓቀኛ ምዃኑን ጥራይ ይረጋገጽ፡ ድሕርዚ ነቲ ቻነል ሰሙናዊ መቑጸሪ ይውስኽ። ዋላ ሓንቲ IP ኣድራሻ፡ መለለዪ መሳርሒ፡ user-agent፡ ወይ ካልእ ሓበሬታ ኣይንበብን ወይ ኣይኽዘንን — ጥራይ ጠቕላላ ቑጽሪ ናይቲ ሰሙን ኣየናይ ቻነል ክንደይ ግዜ ከም ዝተራእየ እዩ።",
+
+  // Ticket #233 (part of spec #231, ADR-0027). Best-effort draft — see the
+  // reviewer note at the top of this file; please review before merge.
+  privacyTvHealthHeading: "ስም-ኣልቦ ናይ Android TV ኣፕሊኬሽን ጥዕና ምልክት",
+  privacyTvHealthParagraph:
+    "ናይ Android TV ኣፕሊኬሽን ክልተ ዓይነት ጸገማት ናብቲ ኣብ ላዕሊ ተጠቒሱ ዘሎ ንእሽቶ Cloudflare Worker ብስም ዘይብሉ መገዲ ይሕብር፦ ትሕዝቶ ኣፕሊኬሽን ክጽዓን ዘይምኽኣሉን ኣብ ዝጸዓነ ገጽ ዘጋጥም ዘይተታሕዘ ጌጋን። ተመሳሳሊ ጌጋ ኣብ ሓደ ናይ ኣፕሊኬሽን ክፍለ ግዜ ተደጋጊሙ እንተ ኣጋጢሙ፡ ሓንሳብ ጥራይ እዩ ዝቑጸር። እዞም ቑጽርታት ካብቲ ናይ ቻነል ተዓዘብቲ መቑጸሪ ፍሉይ ቦታ እዮም ዝቕመጡ፡ ዋላ ሓንቲ ናይ ምስራሕ ዝርዝር (stack trace)፡ መለለዪ መሳርሒ፡ ወይ መለለዪ ክፍለ ግዜ ከቶ ኣይእከብን — ጥራይ ጠቕላላ ቑጽሪ ናይቲ ሰሙን ነፍሲ ወከፍ ዓይነት ጸገም ክንደይ ግዜ ከም ዘጋጠመ እዩ። እዚ ካብቲ ናይ ምህርቲ መስርሕ (curation pipeline) ገዛእ ርእሱ ውሽጣዊ ኣካይዳ ጥዕና ፍሉይን ዘይተኣሳሰርን እዩ፡ ብዛዕባ እታ እትጥቀምላ ኣፕሊኬሽን ኣይኮነን።",
+
+  // ticket #234, part of spec #231 (ADR-0028). Best-effort draft — see the
+  // reviewer note at the top of this file; please review before merge.
+  privacySiteAnalyticsHeading: "ናይ ወብሳይት ትንታነ (Cloudflare Web Analytics)",
+  privacySiteAnalyticsParagraph:
+    "እዛ ወብሳይትን ናይ Android TV ኣፕሊኬሽንን ከምኡ'ውን Cloudflare Web Analytics፡ ሓደ ናጻ፡ ብዘይ ኩኪ ዝሰርሕ ናይ ትንታነ ፍርያት፡ ንሓፈሻዊ ቅርጺ ትራፊክ ይጥቀማ — ጠቕላላ ምርኣይ ገጻት፡ ካበይ ከም ዝመጹ፡ ሃገራት፡ ከምኡውን ዓይነት መሳርሒ/ብራውዘር። ብዘይካ ኩሉ ካልእ ኣብዚ ገጽ ተገሊጹ ዘሎ ምልክት፡ እዚ ሓቀኛ ሳልሳይ-ወገን እዩ፦ ብቐጥታ ካብ ብራውዘርኩም ናብ Cloudflare ገዛእ ርእሱ ናይ ትንታነ ፍርያት ይልኣኽ፡ ኣይኮነን ናብዚ ፕሮጀክት ገዛእ ርእሱ Worker። ዋላ ሓንቲ ኩኪ ኣይጥቀምን፡ ዋላ ሓንቲ fingerprinting ኣይገብርን፡ ከምኡውን ናይ ፍቓድ ባነር ኣየድልዮን፡ ግን እዚ እቲ ጥራይ ኩነታት እዩ ብዛዕባ ምብጻሕኩም ዝምልከት ሓበሬታ ካብዚ ፕሮጀክት ትሕዝቶ ብምልኡ ወጻኢ ዝኸይድ።",
 
   privacyYoutubeHeading: "ናይ YouTube ዝተጠቕለለ ፕሌየር",
   privacyYoutubeParagraph:
@@ -140,4 +161,38 @@ export const strings = {
   suggestSuccessMessage: "ነመስግን — ክንርእዮ ኢና።",
   suggestInvalidUrlMessage: "እዚ ናይ YouTube መላግቦ ኣይመስልን። ብኽብረትካ መላግቦ ረጋግጽ እሞ ደጊምካ ፈትን።",
   suggestErrorMessage: "ገለ ጌጋ ተፈጢሩ። በጃኻ ደሓር ደጊምካ ፈትን።",
+
+  // privacy.html prose (ticket #226, part of spec #224). Best-effort draft —
+  // see the reviewer note at the top of this file; please review before
+  // merge.
+  privacyFeedbackHeading: "እትልእኾ ርእይቶ",
+  privacyFeedbackParagraph:
+    "ርእይቶ እንተ ለኣኽኩምልና — ኣብ ወብሳይት ብጽሑፍ ወይ ኣብ Android TV ኣፕሊኬሽን ሓጺር ድምጺ ቐሪጽኩም — ናብ ሓደ ንእሽቶ Cloudflare Worker ንሕና ንኻየዶ ይልኣኽ፡ ምስ እትኣተውዎ መድረኽን ኣየናይ ቻነል ወይ ገጽ ትርእዩ ከም ዝነበርኩምን። ነብስኹም ክትልልዩ ኣየድልየኩምን እዩ፦ ኣብ ወብሳይት ምላሽ እንተ ደሊኹም ናይ ኢመይል ኣድራሻ ክትገድፉ ትኽእሉ ኢኹም፡ ናይ Android TV ኣፕሊኬሽን ግን ዋላ ሓንቲ ኣይሓትትን። ርእይቶ ብስቱር ናባና ጥራይ እዩ ዝልኣኽ፡ ኣብ ህዝባዊ ቦታ ፈጺሙ ኣይልጠፍን፡ ከምኡውን ድሕሪ 90 መዓልቲ ካብ ምልኣኽኩም ብኣውቶማቲክ ይድምሰስ — ዋላ'ውን እቲ ድምጺ ቅርጺን ኢመይል ኣድራሻን።",
+
+  // feedback.html — the phone/web Feedback form itself (ticket #227, part
+  // of spec #224). Best-effort draft — see the reviewer note at the top of
+  // this file; please review before merge.
+  feedbackNavLabel: "ርእይቶ",
+  feedbackPageHeading: "ርእይቶ",
+  feedbackPageIntro:
+    "ብዛዕባ ጌጋ፡ ሕቶ፡ ወይ ሰላምታ ንገሩና — ስምኩም ወይ ኢመይልኩም ምሃብ ኣየድልየኩምን።",
+  feedbackTextLabel: "ርእይቶኹም",
+  feedbackEmailLabel: "ኢመይል (ኣማራጺ፡ ንምላሽ)",
+  feedbackSubmitLabel: "ርእይቶ ለኣኽ",
+  feedbackSubmittingLabel: "ይልኣኽ ኣሎ…",
+  feedbackSuccessMessage: "ብዛዕባ ርእይቶኹም ነመስግን!",
+  feedbackEmptyErrorMessage: "ቅድሚ ምልኣኽ ርእይቶ ጽሓፉ በጃኹም።",
+  feedbackErrorMessage:
+    "ርእይቶኹም ኣብ ምልኣኽ ጸገም ኣጋጢሙ። ግንኙነትካ ረጋግጽ እሞ ደጊምካ ፈትን።",
+
+  // Android TV Home screen's Voice note control (docs/tv-home.js +
+  // docs/tv-voice-note-ui.js, ticket #228). Prefixed "voiceNote" rather than
+  // reusing "feedback*" (see strings.en.js's own comment on this same
+  // merge-time key collision). Best-effort draft — see the reviewer note at
+  // the top of this file; please review before merge.
+  voiceNoteControlIdleLabel: "ርእይቶ ላኣኽ",
+  voiceNoteControlRecordingLabel: "ይቕረጽ ኣሎ — ንምውጻእን ምልኣኽን ጠውቕ",
+  voiceNoteMicDeniedMessage: "ርእይቶ ምሃብ ናይ ማይክሮፎን ፍቓድ የድልዮ። በጃኹም ኣብ ናይ መሳርሕኹም ቅጥታት ፍቐዱ።",
+  voiceNoteSuccessMessage: "የቐንየልና — ርእይቶኹም ተላኢኹ።",
+  voiceNoteErrorMessage: "ርእይቶኹም ምልኣኽ ኣይተኻእለን። በጃኹም ደጊምኩም ፈትኑ።",
 };

@@ -29,11 +29,15 @@ A player control that jumps back to "what's happening right now" and resumes pla
 _Avoid_: Live button (ambiguous with a stream's live edge)
 
 **Corner badge**:
-The channel-identity block pinned to the player's top-left corner — channel number, channel name, and the current video's title — layered on top of the video itself.
+The channel-identity block pinned to the player's top-left corner — channel number, channel name, and the current video's title — layered on top of the video itself. On phone/web and TV platforms (not the Cast receiver, which has none), it auto-hides after a few seconds of uninterrupted playback and reappears on a User gesture, on pause (staying visible for the whole paused duration), on resume, or when a new video/channel is tuned.
 _Avoid_: Channel badge (ambiguous — doesn't convey its fixed corner position over the video)
 
+**User gesture**:
+The shared `click`/`touchstart`/`keydown` event vocabulary treated as "the viewer did something" — document-wide, not scoped to any one element. Originally defined for the silent autoplay-unlock listener (ADR-0018), and reused as-is by the Corner badge's auto-hide/reveal behavior, so there's one interaction concept in the codebase rather than two overlapping ones. `keydown` alone already covers TV remote D-pad presses, since those dispatch as synthetic `keydown` events.
+_Avoid_: User interaction (too broad — includes things like mouse movement, which deliberately does NOT count)
+
 **Overlay control**:
-Collective term for the tappable pill buttons drawn on top of the player: the unmute pill and the Go to Live control. Distinguished from the Corner badge, which is informational rather than tappable.
+Collective term for the tappable pill buttons drawn on top of the player — currently just the Go to Live control, after the unmute pill was removed (the player no longer exposes any audio control at all; see [ADR-0025](./docs/adr/0025-no-audio-control-gesture-unlock-becomes-universal.md)). Distinguished from the Corner badge, which is informational rather than tappable.
 _Avoid_: Player button, overlay button
 
 **Player overlay**:
@@ -73,16 +77,24 @@ A dedicated, store-distributed packaging of the existing web guide/player for a 
 _Avoid_: Native app (implies a rebuild; these reuse the existing web codebase as-is), Smart TV app (ambiguous with a TV's own built-in apps)
 
 **Favorite**:
-A viewer's own marking of a Channel for quick return, kept only in that browser/device's storage (nothing is synced or shared). Favoriting doesn't reorganize the guide — it only pins the channel into its own section for faster access. Applies to Channel rows only; a Live event row is too short-lived to be worth favoriting.
+A viewer's own marking of a Channel for quick return, kept only in that browser/device's storage (nothing is synced or shared). Favoriting doesn't reorganize the guide — it only pins the channel into its own section for faster access. Applies to Channel rows only; a Live event row is too short-lived to be worth favoriting. How a viewer marks one varies by platform: phone/web's per-row star button vs. Android TV's long-press gesture — see Favorite toggle (TV).
 _Avoid_: Bookmark (already used elsewhere for the channel-in-URL shareability behavior, a different concept), Pin, Star (these name the UI affordance, not the concept)
 
+**Guide section**:
+One of the three fixed, ordered groups — Live events, Favorites, full channel list — that both the Guide and the Home screen (TV) arrange their Channel rows/tiles into, in that order. A Guide section that would otherwise be empty (no Live events, no Favorites yet) is omitted rather than shown with nothing in it.
+_Avoid_: Guide group, list section (doesn't convey the fixed three-part ordering, or that it's shared between two different screens)
+
 **Favorites section**:
-The guide section listing a viewer's Favorites, positioned below Live event rows but above the full channel list. Hidden entirely until the viewer has favorited at least one channel; a favorited channel still appears in its normal place in the full list as well.
+The middle **Guide section** — positioned below Live event rows but above the full channel list — listing a viewer's Favorites. Hidden entirely until the viewer has favorited at least one channel; a favorited channel still appears in its normal place in the full list as well.
 _Avoid_: Favorites row (it's a section that can hold several rows, not a single row)
 
 **Movie**:
 A standalone, feature-length scripted/fictional work, enforced by a duration floor well above every other channel's spam-filter floor (see [ADR-0016](./docs/adr/0016-movies-channel-scoped-to-standalone-films.md)) rather than any label, since uploaders don't tag the distinction themselves. Not a documentary (History's territory) and not a serialized drama/series released in numbered parts ("Part N") — that content is explicitly out of scope for the Movies channel, not folded in.
 _Avoid_: Film (fine as a casual synonym, but the channel's `display_name` is "Movies"), Drama (ambiguous — covers both standalone films and the excluded serialized dramas)
+
+**Viewer feedback**:
+A free-form report a viewer sends directly to the app's maintainer — anonymous by default, with an optional reply-to email on phone/web only. Delivered privately (a notification email plus, for a Voice note, a stored audio link) rather than posted anywhere public; this repo's own GitHub issue tracker is deliberately not the destination, since the codebase is public but feedback shouldn't be. Submitted as free text on phone/web, or as a Voice note on Android TV — see [ADR-0027](./docs/adr/0027-viewer-feedback-is-private-and-platform-asymmetric.md). Every submission automatically carries its platform and the channel/page the viewer was on, so the maintainer doesn't have to ask.
+_Avoid_: Review (ambiguous with the Curation review dashboard's own Review decision, an unrelated internal curation concept), Report (implies reporting another user or piece of content for moderation, which this isn't), Support ticket (implies a formal ticketing system with replies/IDs/SLAs — there's no dashboard, just an email notification)
 
 ### Android TV redesign (Home/Player screens)
 
@@ -102,15 +114,37 @@ _Avoid_: Player (ambiguous with the embedded video player element itself, presen
 A muted, looping autoplay of a Channel's current video, shown in place of a Channel tile's thumbnail the moment a viewer lands on it (D-pad focus or mouse hover) on the Android TV Home screen. Stops and reverts to the thumbnail the moment focus/hover moves off.
 _Avoid_: Hover preview (TV has no hover — D-pad focus is the real trigger; the name shouldn't imply a mouse-only feature)
 
+**Favorite toggle (TV)**:
+A long-press (~600ms, matching Android's own native long-press convention) on Center/Enter while a Channel tile is focused — the Android TV Home screen's equivalent of phone/web's per-row star button, which has no tile-grid analogue of its own. A normal short press still opens the Player screen, unchanged. Instant and silent, same as phone/web's toggle (no confirmation dialog); every tile shows a persistent star badge reflecting current favorited state (reusing phone/web's existing icon), and the tile's accessible name updates the same way phone/web's `addToFavoritesAriaLabel`/`removeFromFavoritesAriaLabel` does. No onboarding hint ships for it — long-press-to-favorite is treated as a familiar enough convention from other TV apps already. See [ADR-0026](./docs/adr/0026-android-tv-favoriting-is-a-long-press-on-the-tile.md).
+_Avoid_: Long-press (names the gesture only, not the feature it triggers), Star button (phone/web's term for an actual separate control — this is a gesture on the tile itself, not a second focusable element)
+
+**Voice note**:
+Android TV's own shape of Viewer feedback — a single raw audio recording, capped at 60 seconds, never transcribed. Captured via a toggle control on the Home screen (not the Player screen, since it isn't tied to any one video): press once to start recording, press again to stop and submit immediately, with no playback/review step and no accompanying text or contact-info field (typing either via an on-screen keyboard with a D-pad is exactly the friction this mechanism exists to avoid). Speech-to-text remains a deliberately deferred, separate decision — see [ADR-0027](./docs/adr/0027-viewer-feedback-is-private-and-platform-asymmetric.md)'s Considered Options.
+_Avoid_: Voice feedback (ambiguous with Viewer feedback generally, which also covers phone/web's text form), Recording (too generic — doesn't convey that it's specifically this one-shot, unreviewed submission mechanism)
+
 ### Viewership
 
 **Viewership count**:
-A Channel's weekly tally of real watches, counted anonymously with no per-viewer or per-session identifier — one per sustained playback of that channel, not per row selection. Used only to prioritize curation effort; never shown to viewers. See [ADR-0014](./docs/adr/0014-first-party-anonymous-viewership-counting-for-curation.md).
-_Avoid_: View count (ambiguous with YouTube's own per-video metric, which counts plays anywhere a video is embedded, not just inside this app), Analytics (implies broader tracking than this narrow signal)
+A Channel's weekly tally of real watches, counted anonymously with no per-viewer or per-session identifier — one per sustained playback of that channel, not per row selection. Tracked separately per platform (web vs. Android TV), not merged into one cross-platform figure. Used only to prioritize curation effort; never shown to viewers. See [ADR-0014](./docs/adr/0014-first-party-anonymous-viewership-counting-for-curation.md), [ADR-0027](./docs/adr/0027-tv-app-health-signal-and-platform-tagged-viewership-on-analytics-engine.md).
+_Avoid_: View count (ambiguous with YouTube's own per-video metric, which counts plays anywhere a video is embedded, not just inside this app), Analytics (implies broader tracking than this narrow signal — see Site analytics for the one place that term does apply)
 
 **Viewership snapshot**:
-The weekly git-committed file recording each Channel's Viewership count for that week, written alongside the existing curation run rather than served as part of the live site or shown on any dashboard.
+The weekly git-committed file recording each Channel's Viewership count (per platform) for that week, written alongside the existing curation run rather than served as part of the live site or shown on any dashboard.
 _Avoid_: Analytics dashboard (there isn't one — the committed file is read directly)
+
+### Observability
+
+**TV app health signal**:
+An anonymous, aggregate-only weekly count of two things going wrong on the Android TV app: a WebView load failure (the hosted page fails to load) and a JS error (an uncaught script error in the loaded page). No stack trace, device identifier, or session/user identifier of any kind is recorded — only that one of these two things happened, and how many times. Each occurrence is deduped client-side (first occurrence per app load, per error type) before it's ever reported, the same noise-filtering spirit as Viewership count's sustained-playback threshold. See [ADR-0027](./docs/adr/0027-tv-app-health-signal-and-platform-tagged-viewership-on-analytics-engine.md).
+_Avoid_: Crash report (overstates what's captured — there's no native crash/ANR handling, only WebView load failures and in-page JS errors), Error tracking (implies the per-incident identifying detail — stack traces, device info — this signal explicitly excludes)
+
+**TV app health snapshot**:
+The weekly git-committed file recording the TV app health signal's counts for that week, parallel to the Viewership snapshot and kept separate from the curation pipeline's own operational health (tracked in GitHub issue #70) — a different domain.
+_Avoid_: Pipeline health (names the curation pipeline's own run health, not the shipped app's health)
+
+**Site analytics**:
+General site-traffic visibility — page views, referrers, countries, device/browser mix — across both web and Android TV, via Cloudflare Web Analytics. Unlike every other signal in this project, this one is genuinely third-party: it reaches Cloudflare's own analytics product directly from the viewer's browser, not this project's own Worker. See [ADR-0028](./docs/adr/0028-cloudflare-web-analytics-for-site-traffic-visibility.md).
+_Avoid_: Analytics (too generic — this project also has Viewership count and TV app health signal, both deliberately narrower and first-party; use the full term to keep them distinct)
 
 ## Curation review
 

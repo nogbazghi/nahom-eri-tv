@@ -1,5 +1,4 @@
-import { selectLineupMessage } from "./offline-message.js";
-import { fetchLineupData } from "./lineup-data.js";
+import { watchLineup } from "./lineup-loader.js";
 import { t, onLanguageChange } from "./i18n-ui.js";
 import {
   currentPosition,
@@ -8,14 +7,19 @@ import {
 } from "./schedule.js";
 import { isChannelAvailable } from "./channel-availability.js";
 import { createListNav } from "./nav.js";
-import { visibleLiveEvents } from "./live-events.js";
 import { createFavoriteToggle, getFavorites, pruneFavorites } from "./favorites-ui.js";
-import { visibleFavorites } from "./favorites.js";
+import { buildGuideSections } from "./guide-sections.js";
 import {
+  setPlatform,
   retuneWatchTracking,
   notePlaybackPlaying,
   notePlaybackInterrupted,
 } from "./viewership-ui.js";
+
+// This is the regular web entry point (as opposed to tv-player.js, Android
+// TV's own entry point) — set once, at module load, per ADR-0027/ticket
+// #232, so viewership-ui.js's beacon can tell web watches from TV watches.
+setPlatform("web");
 
 let allVideos = [];
 let schedules = {};
@@ -58,9 +62,11 @@ let playerStalled = false;
 // once it has already fired) so clearing twice is harmless.
 let playerStallTimeoutId = null;
 
-// Outcome of the most recent loadLineup() attempt — "success" or "error".
-// Paired with navigator.onLine by selectLineupMessage() (see
-// offline-message.js) to decide what, if anything, replaces the guide.
+// Outcome of the most recent lineup-loader.js fetch cycle — "success" or
+// "error". Paired with navigator.onLine by selectLineupMessage() (inside
+// lineup-loader.js) to decide what, if anything, replaces the guide. Set
+// from onLineupMessage() below, lineup-loader.js's own status arg (computed
+// once there, as the single source of truth for this).
 let lineupStatus = "success";
 // The message currently shown in place of the guide, or null when the real
 // schedule is showing. Mirrors scheduleMessageEl so renderGuide() etc. can
@@ -87,10 +93,10 @@ const guideNav = createListNav({
 });
 
 const playerWrap = document.getElementById("player-wrap");
+const cornerBadge = document.getElementById("corner-badge");
 const badgeNum = document.getElementById("badge-num");
 const badgeName = document.getElementById("badge-name");
 const badgeTitle = document.getElementById("badge-title");
-const unmuteButton = document.getElementById("unmute");
 const goLiveButton = document.getElementById("go-live");
 const playerStallFallback = document.getElementById("player-stall-fallback");
 const playerStallMessageEl = document.getElementById("player-stall-message");
@@ -111,31 +117,26 @@ function slug(name) {
   return name.toLowerCase();
 }
 
-// Loads the live lineup via lineup-data.js's shared fetchLineupData(). Never
-// throws — a network failure or a bad response is recorded in lineupStatus
-// instead, so callers always continue on to applyLineupState() rather than
-// leaving an unhandled rejection (see ticket #9). fetchLineupData() never
-// retries with stale data on failure.
-async function loadLineup() {
-  try {
-    const data = await fetchLineupData();
-    allVideos = data.videos;
-    schedules = data.schedules;
-    channelNames = Object.keys(schedules);
-    pruneFavorites(channelNames);
-    liveEvents = data.liveEvents;
-    lineupStatus = "success";
-  } catch (err) {
-    lineupStatus = "error";
-  }
+// lineup-loader.js's onData hook: fires only on a successful fetch, with
+// the freshly-fetched lineup (see ticket #237, consolidating what used to
+// be this file's own hand-rolled loadLineup()).
+function onLineupData(data) {
+  allVideos = data.videos;
+  schedules = data.schedules;
+  channelNames = Object.keys(schedules);
+  pruneFavorites(channelNames);
+  liveEvents = data.liveEvents;
 }
 
-// Called after every loadLineup() attempt — the initial one and every retry
-// triggered by the "online" listener below. Decides, via the pure
-// selectLineupMessage() (connectivity + lineupStatus in, message or null
-// out), whether to show the offline/error state or let playback proceed.
-function applyLineupState() {
-  scheduleMessage = selectLineupMessage({ online: navigator.onLine, status: lineupStatus });
+// lineup-loader.js's onMessage hook: fires after every fetch cycle — the
+// initial one and every retry triggered by its own "online" listener — with
+// whatever selectLineupMessage() decided (connectivity + how the fetch
+// went) and that cycle's own fetch status. Shows the offline/error state or
+// lets playback proceed.
+function onLineupMessage(message, status) {
+  lineupStatus = status;
+
+  scheduleMessage = message;
   renderScheduleMessage();
 
   if (scheduleMessage) return; // nothing to play until this clears
@@ -158,8 +159,8 @@ function renderScheduleMessage() {
 // (lineupStatus). These resolve independently and in either order — notably,
 // opening the app with no connection at all means the cross-origin YouTube
 // iframe API script never loads and playerReady never becomes true, while
-// loadLineup() (same-origin, fetched independently of the YouTube API) still
-// runs and can still report the offline state.
+// lineup-loader.js's own fetch (same-origin, independent of the YouTube API)
+// still runs and can still report the offline state.
 function tryStartPlayback() {
   if (!playerReady) return;
   if (currentChannel !== null) return; // already playing, e.g. a later retry
@@ -228,6 +229,39 @@ function setBadge({ num, name, title }) {
   badgeName.textContent = name;
   badgeTitle.textContent = title;
   toolbarChan.textContent = name;
+  revealBadge();
+  armBadgeAutoHideTimer();
+}
+
+// Ticket #213 (part of spec #211): auto-hides the Corner badge after
+// BADGE_AUTO_HIDE_MS of uninterrupted PLAYING, reappearing on any User
+// gesture (see AUTOPLAY_GESTURE_EVENTS below, which this reuses), on pause,
+// on resume, or on a new video/channel (via setBadge() above). One timer per
+// player instance — armBadgeAutoHideTimer() always clears whatever's already
+// running first, so repeated triggers restart the countdown instead of
+// compounding it.
+const BADGE_AUTO_HIDE_MS = 4000;
+let badgeAutoHideTimeoutId = null;
+
+function hideBadge() {
+  cornerBadge.classList.add("is-hidden");
+}
+
+function revealBadge() {
+  cornerBadge.classList.remove("is-hidden");
+}
+
+function armBadgeAutoHideTimer() {
+  clearTimeout(badgeAutoHideTimeoutId);
+  badgeAutoHideTimeoutId = setTimeout(hideBadge, BADGE_AUTO_HIDE_MS);
+}
+
+// Cleared outright (not just left to fire later) whenever the player is
+// PAUSED — per spec, the badge stays visible for the paused state's entire
+// duration, with no countdown running underneath it.
+function clearBadgeAutoHideTimer() {
+  clearTimeout(badgeAutoHideTimeoutId);
+  badgeAutoHideTimeoutId = null;
 }
 
 function updateBadge(video, channelName) {
@@ -511,17 +545,20 @@ function renderGuide() {
   guideNav.reset();
 
   const nowMs = Date.now();
-  visibleLiveEvents(liveEvents, nowMs).forEach((event) => {
-    guideRows.appendChild(renderLiveEventRow(event, nowMs));
-  });
+  const sections = buildGuideSections(liveEvents, nowMs, getFavorites(), channelNames);
 
-  const favoriteNames = visibleFavorites(getFavorites(), channelNames);
-  if (favoriteNames.length > 0) {
-    guideRows.appendChild(buildFavoritesSection(favoriteNames));
-  }
-
-  channelNames.forEach((name) => {
-    guideRows.appendChild(buildChannelRow(name));
+  sections.forEach((section) => {
+    if (section.kind === "liveEvents") {
+      section.items.forEach((event) => {
+        guideRows.appendChild(renderLiveEventRow(event, nowMs));
+      });
+    } else if (section.kind === "favorites") {
+      guideRows.appendChild(buildFavoritesSection(section.items));
+    } else if (section.kind === "channels") {
+      section.items.forEach((name) => {
+        guideRows.appendChild(buildChannelRow(name));
+      });
+    }
   });
 }
 
@@ -678,7 +715,6 @@ function onPlayerReady() {
     clearTimeout(playerStallTimeoutId);
     playerStallTimeoutId = null;
   }
-  player.mute();
   playerReady = true;
   tryStartPlayback();
 }
@@ -724,8 +760,12 @@ function onPlayerStateChange(event) {
   // of one video in the lineup.
   if (event.data === YT.PlayerState.PLAYING) {
     notePlaybackPlaying();
+    revealBadge();
+    armBadgeAutoHideTimer();
   } else if (event.data === YT.PlayerState.PAUSED) {
     notePlaybackInterrupted();
+    revealBadge();
+    clearBadgeAutoHideTimer();
   }
 
   if (event.data === YT.PlayerState.ENDED) {
@@ -739,31 +779,15 @@ function onPlayerError() {
   advanceToNext();
 }
 
-// A real toggle (not the one-shot "unmute and hide forever" it used to be) —
-// needed so the "M" shortcut means something coming back from a muted state,
-// not just a second way to do the one thing the button already did.
-function toggleMute() {
-  if (!player) return;
-  if (player.isMuted()) {
-    player.unMute();
-    unmuteButton.textContent = t("tapToMuteLabel");
-  } else {
-    player.mute();
-    unmuteButton.textContent = t("tapToUnmuteLabel");
-  }
-}
-
 // Re-renders every piece of chrome text this module owns that isn't static
 // markup, in the newly-active language — called once at startup (to sync
-// #guide-toggle/#unmute past their static HTML defaults, which only match
-// English) and again on every language toggle (ticket #31, spec #22). Each
-// piece only re-renders if it's actually showing right now, using the same
-// state this module already tracks, so toggling the language never changes
-// *what's* on screen, just which language it reads in.
+// #guide-toggle past its static HTML default, which only matches English)
+// and again on every language toggle (ticket #31, spec #22). Each piece only
+// re-renders if it's actually showing right now, using the same state this
+// module already tracks, so toggling the language never changes *what's* on
+// screen, just which language it reads in.
 function refreshChromeLanguage() {
   guideToggle.textContent = guideOpen ? t("guideToggleCloseLabel") : t("guideToggleOpenLabel");
-  unmuteButton.textContent =
-    player && !player.isMuted() ? t("tapToMuteLabel") : t("tapToUnmuteLabel");
   goLiveButton.textContent = t("goLiveLabel");
   if (guideOpen) renderGuide();
   if (lineupEmpty) showEmptyState();
@@ -774,7 +798,6 @@ function refreshChromeLanguage() {
 onLanguageChange(refreshChromeLanguage);
 refreshChromeLanguage();
 
-unmuteButton.addEventListener("click", toggleMute);
 guideToggle.addEventListener("click", toggleGuide);
 goLiveButton.addEventListener("click", goLive);
 
@@ -808,11 +831,6 @@ document.addEventListener("keydown", (event) => {
   if (casting) return;
 
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-
-  if (key === "m") {
-    toggleMute();
-    return;
-  }
 
   if (key === "Escape") {
     closeGuide();
@@ -855,7 +873,6 @@ function constructPlayer() {
     width: "100%",
     playerVars: {
       autoplay: 1,
-      mute: 1,
       controls: 1,
       playsinline: 1,
     },
@@ -912,11 +929,26 @@ AUTOPLAY_GESTURE_EVENTS.forEach((type) =>
   document.addEventListener(type, nudgePlaybackOnGesture)
 );
 
-// Auto-recovery: when connectivity returns, reload the schedule with no
-// manual refresh required (ticket #9). navigator.onLine false->true is what
-// fires "online"; selectLineupMessage() re-evaluates from the fresh result.
-window.addEventListener("online", () => {
-  loadLineup().then(applyLineupState);
-});
+// Ticket #213 (part of spec #211): reuses the exact same User gesture
+// vocabulary as the autoplay-unlock listener just above (see GLOSSARY.md),
+// but as its own independent listener that's never removed — the
+// autoplay-unlock one disarms itself after its first successful nudge,
+// while this one needs to keep firing for the life of the page. Reveals the
+// badge unconditionally (a no-op while PAUSED, since it's already visible
+// then); only restarts the idle countdown if the player is actually
+// PLAYING right now, matching the state-hook rule in #211.
+function revealBadgeOnGesture() {
+  revealBadge();
+  if (player && player.getPlayerState() === YT.PlayerState.PLAYING) {
+    armBadgeAutoHideTimer();
+  }
+}
 
-loadLineup().then(applyLineupState);
+AUTOPLAY_GESTURE_EVENTS.forEach((type) =>
+  document.addEventListener(type, revealBadgeOnGesture)
+);
+
+// Fetches the lineup, decides the offline/error message, and auto-recovers
+// on the browser's "online" event with no manual refresh required (ticket
+// #9's original behavior, consolidated into lineup-loader.js by #237).
+watchLineup({ onData: onLineupData, onMessage: onLineupMessage });

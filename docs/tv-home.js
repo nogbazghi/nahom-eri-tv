@@ -6,9 +6,10 @@
 // selection. A new module, not a refactor of app.js (spec #187's "new
 // modules, not a refactor" decision): it imports the same shared pure
 // modules app.js already depends on (lineup-data.js, schedule.js,
-// channel-availability.js, live-events.js, favorites.js/favorites-ui.js,
-// i18n-ui.js) directly, so this screen can never drift out of sync with how
-// the guide computes the same things, without touching app.js itself.
+// channel-availability.js, favorites.js/favorites-ui.js, i18n-ui.js,
+// guide-sections.js) directly, so this screen can never drift out of sync
+// with how the guide computes the same things, without touching app.js
+// itself.
 //
 // This screen and tv-player.js deliberately never import each other — see
 // tv-player.js's own module comment for the "neritv:open-player"/
@@ -25,15 +26,22 @@
 // preview clip — only activation (Enter/click) is a no-op, which falls out
 // naturally below from a Live event tile simply having no data-channel for
 // onActivate to act on.
-import { fetchLineupData } from "./lineup-data.js";
-import { selectLineupMessage } from "./offline-message.js";
+import { watchLineup } from "./lineup-loader.js";
 import { t, onLanguageChange } from "./i18n-ui.js";
 import { channelNowState as channelNowStatePure } from "./schedule.js";
 import { isChannelAvailable } from "./channel-availability.js";
 import { createGridNav, createListNav } from "./nav.js";
-import { visibleLiveEvents } from "./live-events.js";
-import { getFavorites, pruneFavorites } from "./favorites-ui.js";
-import { visibleFavorites } from "./favorites.js";
+import { getFavorites, pruneFavorites, toggleFavoriteState } from "./favorites-ui.js";
+import { isFavorite } from "./favorites.js";
+import { buildGuideSections } from "./guide-sections.js";
+import { wireVoiceNoteControl, refreshVoiceNoteControlLabel } from "./tv-voice-note-ui.js";
+// Ticket #233 (part of spec #231): side-effect-only import — installs
+// window.onerror and the native-bridge hook (window.__neritvReportWebViewLoadFailure)
+// as soon as this screen's module graph loads, same bootstrap style as
+// tv-voice-note-ui.js's own wiring below. Imported here rather than
+// tv-player.js since this screen always loads first (see androidtv.html);
+// either would do, since the hook only needs to exist once.
+import "./tv-health-ui.js";
 
 // Debounced so flicking across several tiles quickly doesn't fire a burst
 // of real YouTube embed requests for tiles the viewer never settles on —
@@ -54,10 +62,20 @@ import { visibleFavorites } from "./favorites.js";
 // quickly once a viewer actually stops to look.
 const PREVIEW_DEBOUNCE_MS = 600;
 
+// Ticket #221 (part of spec #220, ADR-0026): how long a tile's Enter/Space/
+// mousedown must be held before it's a long-press (favorite-toggle) rather
+// than a short press (open the Player screen) — matches Android's own
+// native long-press convention (ViewConfiguration.getLongPressTimeout()'s
+// default).
+const FAVORITE_LONG_PRESS_MS = 600;
+
 let allVideos = [];
 let schedules = {};
 let channelNames = [];
 let liveEvents = [];
+// Outcome of the most recent lineup-loader.js fetch cycle — "success" or
+// "error". Set from onLineupMessage() below, lineup-loader.js's own status
+// arg (computed once there, as the single source of truth for this).
 let lineupStatus = "success";
 let scheduleMessage = null;
 
@@ -73,6 +91,9 @@ const homeScreenEl = document.getElementById("tv-home-screen");
 const gridEl = document.getElementById("tv-home-grid");
 const homeMessageEl = document.getElementById("tv-home-message");
 const langSwitchEl = document.getElementById("lang-toggle");
+const voiceNoteControlEl = document.getElementById("tv-voice-note-control");
+const voiceNoteControlLabelEl = document.getElementById("tv-voice-note-control-label");
+const voiceNoteStatusEl = document.getElementById("tv-voice-note-status");
 
 function channelNowState(channelName) {
   return channelNowStatePure(allVideos, schedules, channelName);
@@ -82,20 +103,15 @@ function thumbnailUrl(videoId) {
   return `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
 }
 
-// Same never-throws contract as app.js's loadLineup(): a failure is
-// recorded in lineupStatus, never left as an unhandled rejection.
-async function loadLineup() {
-  try {
-    const data = await fetchLineupData();
-    allVideos = data.videos;
-    schedules = data.schedules;
-    channelNames = Object.keys(schedules);
-    liveEvents = data.liveEvents;
-    pruneFavorites(channelNames);
-    lineupStatus = "success";
-  } catch (err) {
-    lineupStatus = "error";
-  }
+// lineup-loader.js's onData hook: fires only on a successful fetch, with
+// the freshly-fetched lineup (see ticket #237, consolidating what used to
+// be this file's own hand-rolled loadLineup()).
+function onLineupData(data) {
+  allVideos = data.videos;
+  schedules = data.schedules;
+  channelNames = Object.keys(schedules);
+  liveEvents = data.liveEvents;
+  pruneFavorites(channelNames);
 }
 
 function renderHomeMessage() {
@@ -103,12 +119,15 @@ function renderHomeMessage() {
   homeMessageEl.hidden = !scheduleMessage;
 }
 
-// Decides, via the same pure selectLineupMessage() app.js uses, whether the
+// lineup-loader.js's onMessage hook: fires after every fetch cycle, via the
+// same pure selectLineupMessage() app.js uses, deciding whether the
 // offline/schedule-failure message should replace the tile grid (spec
 // #187's user story #16 — this screen, not the Player screen, owns that
 // message now that it's the real entry point).
-function applyLineupState() {
-  scheduleMessage = selectLineupMessage({ online: navigator.onLine, status: lineupStatus });
+function onLineupMessage(message, status) {
+  lineupStatus = status;
+
+  scheduleMessage = message;
   renderHomeMessage();
 
   if (scheduleMessage) return; // nothing to browse until this clears
@@ -172,17 +191,130 @@ function wirePreview(tile, mediaEl, getPreviewTarget) {
   tile.addEventListener("blur", stopPreview);
 }
 
-// Every tile's shared keydown handling: Enter/Space normally also fires a
-// native `click` on a <button> — preventDefault() here stops that so
-// gridNav.activate() (below) is the one and only path, the same
-// preventDefault-then-activate() pattern app.js's own guide rows use.
+// Every tile's shared activation handling: a short press (keyboard/D-pad
+// Enter/Space, or a mouse click) opens the Player screen via
+// gridNav.activate(), same as before ticket #221. A long-press (held past
+// FAVORITE_LONG_PRESS_MS) instead toggles the tile's own Channel favorited —
+// mutually exclusive outcomes of the same single press, not two separate
+// controls (ADR-0026): whichever fires first wins, and the other is
+// suppressed. Live event tiles have no dataset.channel, so a long-press on
+// one is a no-op by construction, the same way gridNav's own onActivate
+// already is for them.
+//
+// The long-press timer callback only applies the toggle and this tile's own
+// instant badge update (Q6 of the grilling session this ticket came from:
+// no hold-progress indicator, just an instant update) — it deliberately
+// does NOT re-render the whole grid yet, even though a toggle changes the
+// Favorites section's membership. renderHome() tears down and rebuilds
+// every tile (gridEl.innerHTML = ""), and doing that while the key/mouse
+// button triggering it is *still physically held down* would destroy this
+// very tile out from under its own still-in-progress press — including
+// firing its `blur` listener synchronously, which would race the flag this
+// function relies on. So the full re-render is deferred to finishLongPress,
+// called once the press actually ends (keyup/mouseup) — by then nothing is
+// still being held, so rebuilding the grid is safe.
+//
+// Keyboard and mouse take different short-press paths (keydown/keyup here
+// drives gridNav.activate() the same preventDefault-then-activate() pattern
+// app.js's own guide rows use; a plain mouse click bypasses gridNav entirely
+// and calls openPlayerScreen() directly, since gridNav's own focusedIndex
+// only tracks keyboard/D-pad focus, not wherever a mouse happens to click).
+// longPressTimer/longPressFired are shared across both paths rather than
+// kept separate per modality — a genuinely simultaneous keydown-and-mousedown
+// on the same tile (a remote and a pointer both held at once) would have
+// them stomp each other, but that's accepted as out of scope here, unlike
+// every other race this function does guard against above.
 function wireActivation(tile) {
-  tile.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      gridNav.activate();
+  let longPressTimer = null;
+  let longPressFired = false;
+  let mouseWasLongPress = false;
+
+  function cancelLongPress() {
+    if (longPressTimer !== null) {
+      clearTimeout(longPressTimer);
+      longPressTimer = null;
     }
+  }
+
+  function startLongPress() {
+    longPressFired = false;
+    cancelLongPress();
+    longPressTimer = setTimeout(() => {
+      longPressFired = true;
+      longPressTimer = null;
+      if (tile.dataset.channel) {
+        toggleFavoriteState(tile.dataset.channel);
+        applyFavoriteBadge(tile, tile.dataset.channel);
+      }
+    }, FAVORITE_LONG_PRESS_MS);
+  }
+
+  // Called once the press physically ends. Captures whether this was a
+  // long press *before* the deferred renderHome() runs (which would
+  // otherwise race this same read via the blur it fires on this tile), and
+  // returns that captured answer for the caller to act on.
+  function finishLongPress() {
+    cancelLongPress();
+    const wasLongPress = longPressFired;
+    if (wasLongPress) renderHome();
+    return wasLongPress;
+  }
+
+  tile.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    if (event.repeat) return; // native key-autorepeat while held — already-running timer owns this press
+    startLongPress();
   });
+  tile.addEventListener("keyup", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    if (!finishLongPress()) gridNav.activate();
+  });
+
+  tile.addEventListener("mousedown", startLongPress);
+  tile.addEventListener("mouseup", () => {
+    mouseWasLongPress = finishLongPress();
+  });
+  // The native "click" that follows mouseup regardless of how long the
+  // mousedown was held — mouseWasLongPress (captured by the mouseup handler
+  // just before it ran) decides whether this short-press path actually
+  // opens the Player screen.
+  tile.addEventListener("click", () => {
+    if (mouseWasLongPress) {
+      mouseWasLongPress = false;
+      return;
+    }
+    if (tile.dataset.channel) openPlayerScreen(tile.dataset.channel);
+  });
+
+  // A press abandoned mid-hold (focus moves away before keyup/mouseup ever
+  // fires) just cancels — no toggle, nothing to finish.
+  tile.addEventListener("blur", () => {
+    cancelLongPress();
+    longPressFired = false;
+  });
+}
+
+// Shows a Channel tile's current favorited state: a star badge overlaid on
+// the thumbnail (docs/favorites-ui.js's own phone/web toggle button uses the
+// exact same glyphs, reused here for visual consistency — ADR-0026), and an
+// aria-label reflecting it on the tile itself. Unlike phone/web's
+// addToFavoritesAriaLabel/removeFromFavoritesAriaLabel (which label a
+// *separate* toggle control), this tile is both the activator and the
+// favorite-toggle, so its own accessible name just states current state
+// rather than naming an action. Re-applied fresh on every render, same as
+// every other per-tile value here.
+function applyFavoriteBadge(tile, name) {
+  const favorited = isFavorite(getFavorites(), name);
+  // Idempotent — called again for the instant mid-press update
+  // (wireActivation's long-press timer), not just at initial build, so it
+  // updates an existing badge in place rather than stacking a second one.
+  const badge = tile.querySelector(".tv-tile-favorite-badge") ?? document.createElement("span");
+  badge.className = "tv-tile-favorite-badge";
+  badge.textContent = favorited ? "★" : "☆";
+  badge.setAttribute("aria-hidden", "true");
+  if (!badge.isConnected) tile.querySelector(".tv-tile-media").appendChild(badge);
+  tile.setAttribute("aria-label", favorited ? `${name}, ${t("favoritedStateAriaLabel")}` : name);
 }
 
 function buildTileShell() {
@@ -229,13 +361,13 @@ function buildChannelTile(name) {
     return tile;
   }
 
+  applyFavoriteBadge(tile, name);
   thumb.src = thumbnailUrl(videos[index].id);
   wirePreview(tile, media, () => {
     const now = channelNowState(name);
     return now.index === -1 ? null : { videoId: now.videos[now.index].id, startSeconds: now.offset };
   });
   wireActivation(tile);
-  tile.addEventListener("click", () => openPlayerScreen(name));
 
   return tile;
 }
@@ -253,9 +385,9 @@ function buildLiveEventTile(event) {
   return tile;
 }
 
-function buildGroup(heading, tiles) {
+function buildGroup(heading, tiles, { isFavoritesSection = false } = {}) {
   const section = document.createElement("section");
-  section.className = "tv-group";
+  section.className = isFavoritesSection ? "tv-group tv-group--favorites" : "tv-group";
 
   const headingEl = document.createElement("h2");
   headingEl.className = "tv-group-heading";
@@ -273,25 +405,37 @@ function buildGroup(heading, tiles) {
 // Live events → Favorites → full Channel list, matching renderGuide()'s
 // exact section order (and, within the full list, channelNames' existing
 // Object.keys(schedules) order) — ticket #190's own requirement that
-// channels not appear to randomly reshuffle between platforms.
+// channels not appear to randomly reshuffle between platforms. The ordering
+// decision itself is shared with app.js via guide-sections.js (ticket #243)
+// — only the tile-building below is this screen's own.
 function renderHome() {
   gridEl.innerHTML = "";
   gridNav.reset();
 
   const nowMs = Date.now();
-  const events = visibleLiveEvents(liveEvents, nowMs);
-  if (events.length > 0) {
-    gridEl.appendChild(buildGroup(t("liveEventsSectionLabel"), events.map(buildLiveEventTile)));
-  }
+  const sections = buildGuideSections(liveEvents, nowMs, getFavorites(), channelNames);
 
-  const favoriteNames = visibleFavorites(getFavorites(), channelNames);
-  if (favoriteNames.length > 0) {
-    gridEl.appendChild(buildGroup(t("favoritesSectionLabel"), favoriteNames.map(buildChannelTile)));
-  }
+  sections.forEach((section) => {
+    if (section.kind === "liveEvents") {
+      gridEl.appendChild(buildGroup(t("liveEventsSectionLabel"), section.items.map(buildLiveEventTile)));
+    } else if (section.kind === "favorites") {
+      gridEl.appendChild(
+        buildGroup(t("favoritesSectionLabel"), section.items.map(buildChannelTile), { isFavoritesSection: true }),
+      );
+    } else if (section.kind === "channels") {
+      gridEl.appendChild(buildGroup(t("channelsSectionLabel"), section.items.map(buildChannelTile)));
+    }
+  });
 
-  gridEl.appendChild(buildGroup(t("channelsSectionLabel"), channelNames.map(buildChannelTile)));
-
-  gridNav.focusWhere((tile) => tile.dataset.channel === lastFocusedChannel);
+  // Excludes the Favorites-section copy specifically, never just the first
+  // match: every channel always has exactly one full-list copy, the one
+  // stable target to land back on, unlike the Favorites-section copy, which
+  // can vanish out from under an un-favorite (ticket #221) — the same
+  // reasoning app.js's own onFavoriteToggled() already established for the
+  // guide's own two copies of a favorited row.
+  gridNav.focusWhere(
+    (tile) => tile.dataset.channel === lastFocusedChannel && !tile.closest(".tv-group--favorites"),
+  );
 }
 
 // Column count read from actual rendered layout, not hardcoded — the grid
@@ -350,6 +494,23 @@ function isLangSwitchFocused() {
   return document.activeElement === langSwitchEl;
 }
 
+// Ticket #228 (part of spec #224): the Voice note control, as its own
+// one-item createListNav region too (ADR-0024's same pattern, applied a
+// second time) — reached from the language switch's own region via a
+// further ArrowUp, rather than directly from the tile grid, so the grid's
+// existing ArrowUp boundary check above (langNav vs. the grid) doesn't need
+// to decide between two different "region above the top row" targets. Like
+// langNav, this control is a real <button> with its own click handler
+// (wireVoiceNoteControl, tv-voice-note-ui.js) — no onActivate wiring needed
+// here either.
+const voiceNoteNav = createListNav({ getItems: () => [voiceNoteControlEl] });
+
+function isVoiceNoteControlFocused() {
+  return document.activeElement === voiceNoteControlEl;
+}
+
+wireVoiceNoteControl(voiceNoteControlEl, voiceNoteControlLabelEl, voiceNoteStatusEl);
+
 // Hides this screen and hands off to the Player screen (ticket #189) via
 // the "neritv:open-player" event — see tv-player.js's own module comment
 // for the full event contract. lastFocusedChannel is remembered here (not
@@ -383,9 +544,22 @@ gridEl.addEventListener("focusin", (event) => {
 // Left/Right while on the switch are no-ops (there's nothing beside it to
 // move to, and it's a single item so gridNav/langNav don't need to agree on
 // anything there).
+//
+// Ticket #228 extends this into a third region, chained one level further
+// up from the language switch rather than directly off the grid: ArrowUp
+// from the switch reaches the Voice note control (previously a no-op, since
+// isLangSwitchFocused() short-circuited ArrowUp entirely — nothing was lost
+// by giving that case a destination instead), and ArrowDown from the
+// Voice note control returns to the switch, which in turn still returns to
+// the grid exactly as before. Left/Right on the Voice note control are
+// no-ops, the same policy as the switch's own single-item region.
 const ARROW_HANDLERS = {
   ArrowUp: () => {
-    if (isLangSwitchFocused()) return;
+    if (isVoiceNoteControlFocused()) return;
+    if (isLangSwitchFocused()) {
+      voiceNoteNav.focusWhere(() => true);
+      return;
+    }
     const items = getGridItems();
     const focusedIndex = items.indexOf(document.activeElement);
     if (focusedIndex !== -1 && focusedIndex < getColumnCount()) {
@@ -395,17 +569,19 @@ const ARROW_HANDLERS = {
     }
   },
   ArrowDown: () => {
-    if (isLangSwitchFocused()) {
+    if (isVoiceNoteControlFocused()) {
+      langNav.focusWhere(() => true);
+    } else if (isLangSwitchFocused()) {
       gridNav.focusWhere((tile) => tile.dataset.channel === lastFocusedChannel);
     } else {
       gridNav.moveVertical(1);
     }
   },
   ArrowLeft: () => {
-    if (!isLangSwitchFocused()) gridNav.moveHorizontal(-1);
+    if (!isLangSwitchFocused() && !isVoiceNoteControlFocused()) gridNav.moveHorizontal(-1);
   },
   ArrowRight: () => {
-    if (!isLangSwitchFocused()) gridNav.moveHorizontal(1);
+    if (!isLangSwitchFocused() && !isVoiceNoteControlFocused()) gridNav.moveHorizontal(1);
   },
 };
 
@@ -428,15 +604,12 @@ document.addEventListener("keydown", (event) => {
 // automatically, since it's present in this screen's static markup.
 function refreshChromeLanguage() {
   renderHomeMessage();
+  refreshVoiceNoteControlLabel(voiceNoteControlEl, voiceNoteControlLabelEl);
   if (lineupStatus === "success" && !scheduleMessage) renderHome();
 }
 
 onLanguageChange(refreshChromeLanguage);
 
-// Auto-recovery: when connectivity returns, reload the schedule with no
-// manual refresh required — same as app.js.
-window.addEventListener("online", () => {
-  loadLineup().then(applyLineupState);
-});
-
-loadLineup().then(applyLineupState);
+// Fetches the lineup, decides the offline/error message, and auto-recovers
+// on the browser's "online" event — same as app.js, via lineup-loader.js.
+watchLineup({ onData: onLineupData, onMessage: onLineupMessage });

@@ -1,6 +1,6 @@
 // Cloudflare Worker route that lets an anonymous visitor suggest a YouTube
 // video for an existing Channel (ticket #257, part of #255). Creates a
-// GitHub Issue via a repo-scoped token held server-side (ADR-0027) — never
+// GitHub Issue via a repo-scoped token held server-side (ADR-0029) — never
 // validated or merged automatically.
 
 import { isAllowedOrigin } from "./watch-counter.js";
@@ -82,7 +82,7 @@ export function buildIssueBody({ channelKey, videoUrl, note }) {
     `- Video: ${videoUrl}`,
     `- Note: ${note ? note : "_none_"}`,
     "",
-    "Raw public submission — not yet validated. See [ADR-0027](../docs/adr/0027-suggestions-land-as-github-issues-via-server-held-worker-token.md) and `GLOSSARY.md`'s **Suggestion** entry.",
+    "Raw public submission — not yet validated. See [ADR-0029](../docs/adr/0029-suggestions-land-as-github-issues-via-server-held-worker-token.md) and `GLOSSARY.md`'s **Suggestion** entry.",
   ].join("\n");
 }
 

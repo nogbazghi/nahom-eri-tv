@@ -2,8 +2,8 @@
 // reads/writes the persisted language choice, applies it to static markup,
 // updates <html lang>, reflects the active language on the header language
 // switch's aria-checked state, and lets app.js (which owns dynamic chrome
-// text like the guide-toggle/unmute button/guide cells) re-render whenever
-// the language changes. Kept separate from app.js and from i18n.js itself —
+// text like the guide-toggle/guide cells) re-render whenever the language
+// changes. Kept separate from app.js and from i18n.js itself —
 // all the side-effecting (localStorage/DOM) code lives here, so the
 // decision logic stays pure and unit-testable. Untested glue, same role as
 // ios-install-hint-ui.js/nav.js — verified by running the app (ticket #31's
@@ -17,29 +17,18 @@
 import { translate, otherLanguage, resolveInitialLanguage } from "./i18n.js";
 import { strings as englishStrings } from "./i18n/strings.en.js";
 import { strings as tigrinyaStrings } from "./i18n/strings.ti.js";
+import { readString, writeString } from "./safe-storage.js";
 
 const STORAGE_KEY = "eriTvLanguage";
 
 const STRINGS_BY_LANGUAGE = { en: englishStrings, ti: tigrinyaStrings };
 
 function readStoredLanguage() {
-  try {
-    return localStorage.getItem(STORAGE_KEY);
-  } catch {
-    // Private browsing / storage disabled: fail safe to the default
-    // (English) rather than throwing.
-    return null;
-  }
+  return readString(STORAGE_KEY, null);
 }
 
 function persistLanguage(lang) {
-  try {
-    localStorage.setItem(STORAGE_KEY, lang);
-  } catch {
-    // Nothing more we can do if storage is unavailable; the chosen
-    // language still applies for the current page view, it just won't be
-    // remembered next visit.
-  }
+  writeString(STORAGE_KEY, lang);
 }
 
 let currentLanguage = resolveInitialLanguage(readStoredLanguage());
@@ -58,8 +47,8 @@ export function getCurrentLanguage() {
 
 // Lets other modules (app.js) re-render whatever chrome text they own
 // whenever the active language changes, including state-dependent text
-// (e.g. the guide-toggle/unmute button's current open/closed, muted state)
-// that static data-i18n tagging alone can't express.
+// (e.g. the guide-toggle's current open/closed state) that static
+// data-i18n tagging alone can't express.
 export function onLanguageChange(callback) {
   languageChangeListeners.push(callback);
 }

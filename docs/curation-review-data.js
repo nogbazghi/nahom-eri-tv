@@ -4,8 +4,8 @@
 // so this is unit-testable against a fake client (curation-review-data.test.js).
 // The real client (curation-review-github-client.js) implements the
 // {listOpenPulls, getFileContent} shape this module calls — it also
-// implements listDirectory, getFileSha, updateFile and mergePull, but those
-// are only used by curation-review-writeback.js.
+// implements getFileSha, updateFile and mergePull, but those are only used
+// by curation-review-writeback.js.
 
 export async function findOpenCurationPr(client, branch) {
   const pulls = await client.listOpenPulls();

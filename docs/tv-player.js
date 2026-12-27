@@ -1,14 +1,14 @@
 // The Android TV Player screen (ticket #189, part of spec #187): a
 // dedicated, full-screen embedded YouTube IFrame player with the same
-// corner badge, Go to Live, unmute, and player-stall fallback behavior as
-// the phone/web guide/player — just living on its own screen rather than
+// corner badge, Go to Live, and player-stall fallback behavior as the
+// phone/web guide/player — just living on its own screen rather than
 // beneath an overlay guide. A new module, not a refactor of app.js (spec
 // #187's "new modules, not a refactor" decision): it imports the same
 // shared pure modules app.js already depends on (schedule.js,
-// channel-availability.js, lineup-data.js, offline-message.js, i18n-ui.js,
-// viewership-ui.js) directly, so this screen can never drift out of sync
-// with how a Channel switch/tune is actually computed elsewhere, without
-// touching app.js itself or anything that depends on it unmodified.
+// channel-availability.js, lineup-loader.js, i18n-ui.js, viewership-ui.js)
+// directly, so this screen can never drift out of sync with how a Channel
+// switch/tune is actually computed elsewhere, without touching app.js
+// itself or anything that depends on it unmodified.
 //
 // The Android TV Home screen (ticket #190, docs/tv-home.js) is this
 // screen's entry point: selecting a Channel tile there opens this screen
@@ -24,16 +24,21 @@
 // likewise absent entirely — this is a native TV app's own entry page,
 // never a Cast sender (spec #180) — so there's no cast-sender.js import and
 // no "neritv:channel"/"neritv:cast-session" event wiring to keep in sync.
-import { fetchLineupData } from "./lineup-data.js";
-import { selectLineupMessage } from "./offline-message.js";
+import { watchLineup } from "./lineup-loader.js";
 import { t, onLanguageChange } from "./i18n-ui.js";
 import { channelNowState as channelNowStatePure } from "./schedule.js";
 import { isChannelAvailable } from "./channel-availability.js";
 import {
+  setPlatform,
   retuneWatchTracking,
   notePlaybackPlaying,
   notePlaybackInterrupted,
 } from "./viewership-ui.js";
+
+// Android TV's own entry point (as opposed to app.js, the regular web
+// entry) — set once, at module load, per ADR-0027/ticket #232, so
+// viewership-ui.js's beacon can tell TV watches from web watches.
+setPlatform("tv");
 
 let allVideos = [];
 let schedules = {};
@@ -57,15 +62,18 @@ let lineupEmpty = false;
 let playerStalled = false;
 let playerStallTimeoutId = null;
 
+// Outcome of the most recent lineup-loader.js fetch cycle — "success" or
+// "error". Set from onLineupMessage() below, lineup-loader.js's own status
+// arg (computed once there, as the single source of truth for this).
 let lineupStatus = "success";
 let scheduleMessage = null;
 
 const playerScreenEl = document.getElementById("tv-player-screen");
 const playerWrap = document.getElementById("player-wrap");
+const cornerBadge = document.getElementById("corner-badge");
 const badgeNum = document.getElementById("badge-num");
 const badgeName = document.getElementById("badge-name");
 const badgeTitle = document.getElementById("badge-title");
-const unmuteButton = document.getElementById("unmute");
 const goLiveButton = document.getElementById("go-live");
 const playerStallFallback = document.getElementById("player-stall-fallback");
 const playerStallMessageEl = document.getElementById("player-stall-message");
@@ -76,18 +84,13 @@ function channelNowState(channelName) {
   return channelNowStatePure(allVideos, schedules, channelName);
 }
 
-// Same never-throws contract as app.js's loadLineup(): a failure is
-// recorded in lineupStatus, never left as an unhandled rejection.
-async function loadLineup() {
-  try {
-    const data = await fetchLineupData();
-    allVideos = data.videos;
-    schedules = data.schedules;
-    channelNames = Object.keys(schedules);
-    lineupStatus = "success";
-  } catch (err) {
-    lineupStatus = "error";
-  }
+// lineup-loader.js's onData hook: fires only on a successful fetch, with
+// the freshly-fetched lineup (see ticket #237, consolidating what used to
+// be this file's own hand-rolled loadLineup()).
+function onLineupData(data) {
+  allVideos = data.videos;
+  schedules = data.schedules;
+  channelNames = Object.keys(schedules);
 }
 
 function renderScheduleMessage() {
@@ -95,17 +98,20 @@ function renderScheduleMessage() {
   scheduleMessageEl.hidden = !scheduleMessage;
 }
 
-// Decides, via the same pure selectLineupMessage() app.js uses, whether
-// the offline/schedule-failure message should replace the player — see
-// tv.css for how #schedule-message is laid out as a full takeover of
-// #player-wrap on this screen, the Player-screen equivalent of app.js's
-// "message replaces the guide" treatment. In practice the Home screen
+// lineup-loader.js's onMessage hook: fires after every fetch cycle, via the
+// same pure selectLineupMessage() app.js uses, deciding whether the
+// offline/schedule-failure message should replace the player — see tv.css
+// for how #schedule-message is laid out as a full takeover of #player-wrap
+// on this screen, the Player-screen equivalent of app.js's "message
+// replaces the guide" treatment. In practice the Home screen
 // (docs/tv-home.js) already fetches the same lineup to build its tile grid
 // and gates tile selection on that succeeding, so this screen's own
 // schedule-failure message is a defense-in-depth fallback for this
 // screen's independent fetch failing on its own, not the common path.
-function applyLineupState() {
-  scheduleMessage = selectLineupMessage({ online: navigator.onLine, status: lineupStatus });
+function onLineupMessage(message, status) {
+  lineupStatus = status;
+
+  scheduleMessage = message;
   renderScheduleMessage();
 
   if (scheduleMessage) return; // nothing to play until this clears
@@ -114,7 +120,8 @@ function applyLineupState() {
 }
 
 // Fires once both halves of this screen's own startup are ready
-// (playerReady, via onPlayerReady; lineupStatus, via loadLineup()) AND a
+// (playerReady, via onPlayerReady; lineupStatus, via lineup-loader.js's
+// onData/onMessage hooks above) AND a
 // Channel has actually been requested — these three gates resolve
 // independently and in any order: the Home screen can dispatch
 // "neritv:open-player" before this screen's own lineup fetch or YouTube
@@ -152,10 +159,68 @@ function closePlayerScreen() {
   document.dispatchEvent(new CustomEvent("neritv:close-player"));
 }
 
+// Ticket #242 (part of spec #236), ADR-0012's "Android TV" section: the
+// Back-button bridge in android-tv's MainActivity.kt used to reach directly
+// into this screen's DOM (querying #tv-player-screen's `hidden` state via a
+// raw evaluateJavascript string) to decide whether to close the Player
+// screen or fall through to Android's default Back behavior. That left the
+// native/web contract pinned to this module's own markup, free to change
+// out from under it with no compiler or test signal.
+//
+// window.NahomEriTV is this codebase's first window.* bridge namespace —
+// deliberately a plain named function, not another "neritv:*" document
+// event: the native side needs a synchronous return value (was the Player
+// screen open) to decide its own fallback behavior, which a fire-and-forget
+// event pair can't give it.
+window.NahomEriTV = {
+  closePlayerIfOpen() {
+    const wasOpen = !playerScreenEl.hidden;
+    if (wasOpen) closePlayerScreen();
+    return wasOpen;
+  },
+};
+
 function setBadge({ num, name, title }) {
   badgeNum.textContent = num;
   badgeName.textContent = name;
   badgeTitle.textContent = title;
+  revealBadge();
+  armBadgeAutoHideTimer();
+}
+
+// Ticket #214 (part of spec #211): mirrors app.js's own auto-hide/reveal
+// behavior (ticket #213) independently in this module, per this codebase's
+// deliberate duplication convention rather than a shared module — hides the
+// Corner badge after BADGE_AUTO_HIDE_MS of uninterrupted PLAYING, reappearing
+// on any User gesture (see AUTOPLAY_GESTURE_EVENTS below, which this reuses
+// — keydown alone already covers remote D-pad presses, since those dispatch
+// as synthetic keydown events, per GLOSSARY.md's User gesture entry), on
+// pause, on resume, or on a new Channel (via setBadge() above). One timer per
+// player instance — armBadgeAutoHideTimer() always clears whatever's already
+// running first, so repeated triggers restart the countdown instead of
+// compounding it.
+const BADGE_AUTO_HIDE_MS = 4000;
+let badgeAutoHideTimeoutId = null;
+
+function hideBadge() {
+  cornerBadge.classList.add("is-hidden");
+}
+
+function revealBadge() {
+  cornerBadge.classList.remove("is-hidden");
+}
+
+function armBadgeAutoHideTimer() {
+  clearTimeout(badgeAutoHideTimeoutId);
+  badgeAutoHideTimeoutId = setTimeout(hideBadge, BADGE_AUTO_HIDE_MS);
+}
+
+// Cleared outright (not just left to fire later) whenever the player is
+// PAUSED — per spec, the badge stays visible for the paused state's entire
+// duration, with no countdown running underneath it.
+function clearBadgeAutoHideTimer() {
+  clearTimeout(badgeAutoHideTimeoutId);
+  badgeAutoHideTimeoutId = null;
 }
 
 function updateBadge(video, channelName) {
@@ -231,7 +296,6 @@ function onPlayerReady() {
     clearTimeout(playerStallTimeoutId);
     playerStallTimeoutId = null;
   }
-  player.mute();
   playerReady = true;
   attemptTune();
 }
@@ -264,8 +328,12 @@ function onPlayerStateChange(event) {
   // onPlayerStateChange().
   if (event.data === YT.PlayerState.PLAYING) {
     notePlaybackPlaying();
+    revealBadge();
+    armBadgeAutoHideTimer();
   } else if (event.data === YT.PlayerState.PAUSED) {
     notePlaybackInterrupted();
+    revealBadge();
+    clearBadgeAutoHideTimer();
   }
 
   if (event.data === YT.PlayerState.ENDED) {
@@ -277,23 +345,10 @@ function onPlayerError() {
   advanceToNext();
 }
 
-function toggleMute() {
-  if (!player) return;
-  if (player.isMuted()) {
-    player.unMute();
-    unmuteButton.textContent = t("tapToMuteLabel");
-  } else {
-    player.mute();
-    unmuteButton.textContent = t("tapToUnmuteLabel");
-  }
-}
-
 // Re-renders every piece of chrome text this module owns, in the
 // newly-active language — same role as app.js's refreshChromeLanguage(),
 // minus the guide-toggle/toolbar text this screen doesn't have.
 function refreshChromeLanguage() {
-  unmuteButton.textContent =
-    player && !player.isMuted() ? t("tapToMuteLabel") : t("tapToUnmuteLabel");
   goLiveButton.textContent = t("goLiveLabel");
   if (lineupEmpty) showEmptyState();
   if (playerStalled) renderPlayerStallFallback();
@@ -303,28 +358,21 @@ function refreshChromeLanguage() {
 onLanguageChange(refreshChromeLanguage);
 refreshChromeLanguage();
 
-unmuteButton.addEventListener("click", toggleMute);
 goLiveButton.addEventListener("click", goLive);
 
-// Same "m"/"l" keyboard shortcuts as app.js — real TV remotes have no
-// direct equivalent for these (same situation already true of today's
-// androidtv.html, which reused app.js verbatim), kept for parity rather
-// than dropped silently. Escape is this screen's Back — the same key the
-// native Android Back-button bridge dispatches as a synthetic keydown
-// (ticket #183; updating that bridge to target this screen instead of the
-// old #guide-panel is ticket #191, not this one) — returning to the Home
-// screen ticket #190 added, mirroring app.js's own Escape-closes-guide
-// convention. No arrow-key handling here: this screen has nothing to move
-// focus through.
+// Same "l" keyboard shortcut as app.js — real TV remotes have no direct
+// equivalent for it (same situation already true of today's androidtv.html,
+// which reused app.js verbatim), kept for parity rather than dropped
+// silently. Escape is this screen's Back — the same key the native Android
+// Back-button bridge dispatches as a synthetic keydown (ticket #183;
+// updating that bridge to target this screen instead of the old
+// #guide-panel is ticket #191, not this one) — returning to the Home screen
+// ticket #190 added, mirroring app.js's own Escape-closes-guide convention.
+// No arrow-key handling here: this screen has nothing to move focus through.
 document.addEventListener("keydown", (event) => {
   if (playerScreenEl.hidden) return; // the Home screen owns input while it's showing
 
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-
-  if (key === "m") {
-    toggleMute();
-    return;
-  }
 
   if (key === "l") {
     goLive();
@@ -345,7 +393,6 @@ function constructPlayer() {
     width: "100%",
     playerVars: {
       autoplay: 1,
-      mute: 1,
       controls: 1,
       playsinline: 1,
     },
@@ -389,10 +436,25 @@ AUTOPLAY_GESTURE_EVENTS.forEach((type) =>
   document.addEventListener(type, nudgePlaybackOnGesture)
 );
 
-// Auto-recovery: when connectivity returns, reload the schedule with no
-// manual refresh required — same as app.js.
-window.addEventListener("online", () => {
-  loadLineup().then(applyLineupState);
-});
+// Ticket #214 (part of spec #211): reuses the exact same User gesture
+// vocabulary as the autoplay-unlock listener just above, but as its own
+// independent listener that's never removed — the autoplay-unlock one
+// disarms itself after its first successful nudge, while this one needs to
+// keep firing for the life of this screen. Reveals the badge unconditionally
+// (a no-op while PAUSED, since it's already visible then); only restarts the
+// idle countdown if the player is actually PLAYING right now, matching the
+// state-hook rule in #211.
+function revealBadgeOnGesture() {
+  revealBadge();
+  if (player && player.getPlayerState() === YT.PlayerState.PLAYING) {
+    armBadgeAutoHideTimer();
+  }
+}
 
-loadLineup().then(applyLineupState);
+AUTOPLAY_GESTURE_EVENTS.forEach((type) =>
+  document.addEventListener(type, revealBadgeOnGesture)
+);
+
+// Fetches the lineup, decides the offline/error message, and auto-recovers
+// on the browser's "online" event — same as app.js, via lineup-loader.js.
+watchLineup({ onData: onLineupData, onMessage: onLineupMessage });

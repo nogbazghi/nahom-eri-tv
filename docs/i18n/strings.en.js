@@ -27,6 +27,12 @@ export const strings = {
   addToFavoritesAriaLabel: "Add to Favorites",
   removeFromFavoritesAriaLabel: "Remove from Favorites",
 
+  // Android TV Home screen's own favorite-toggle (docs/tv-home.js, ticket
+  // #221/ADR-0026) — a long-press on the tile itself, not a separate
+  // control, so its accessible name states current state rather than
+  // naming an action the way the two keys above do.
+  favoritedStateAriaLabel: "Favorited",
+
   // Favorites section heading (docs/app.js buildFavoritesSection()), ticket
   // #93, part of #89. Reused as the Android TV Home screen's Favorites tile
   // group heading (docs/tv-home.js, ticket #190).
@@ -42,11 +48,6 @@ export const strings = {
 
   // Corner badge empty state (docs/app.js showEmptyState()).
   nothingInLineupLabel: "Nothing in the lineup yet",
-
-  // #unmute (docs/app.js toggleMute()) — also the button's static initial
-  // text in index.html (the player starts muted).
-  tapToMuteLabel: "🔊 Tap to mute",
-  tapToUnmuteLabel: "🔇 Tap to unmute",
 
   // #go-live (docs/app.js goLive()) — also the button's static initial text
   // in index.html. Text stays the same whether enabled or disabled; only the
@@ -94,6 +95,19 @@ export const strings = {
     "Nothing is downloaded, stored, or rehosted: every video plays directly from YouTube's own player, so creators keep their views and control of their uploads.",
   aboutViewershipDisclosure:
     "To help decide which channels are worth curating further, the app anonymously counts how many times each channel is watched. This is an aggregate count only — no cookie, device identifier, or anything else that could track an individual viewer is ever collected.",
+  // ticket #234, part of spec #231 (ADR-0028) — the first genuinely
+  // third-party client-side signal in this app; deliberately distinguished
+  // from the first-party viewership count just above.
+  aboutSiteAnalyticsDisclosure:
+    "The app also uses Cloudflare Web Analytics for general site-traffic visibility — page views, referrers, countries, and device/browser mix. Unlike the anonymous viewership count above, this one signal is sent directly to Cloudflare, a third party, rather than to this project's own Worker. It uses no cookie and requires no consent banner, but it is the one place a viewer's data leaves this project's own infrastructure.",
+
+  // Ticket #233 (part of spec #231, ADR-0027): the TV app health signal's
+  // own disclosure paragraph, parallel to aboutViewershipDisclosure above
+  // but explicitly distinguished from GitHub issue #70's curation-pipeline
+  // run health, a different, unrelated signal (see GLOSSARY.md's "TV app
+  // health signal" entry).
+  aboutTvHealthDisclosure:
+    "On the Android TV app, we also anonymously count two things going wrong: the app's content failing to load, and an in-page error. This is an aggregate count only — no stack trace, device identifier, or anything else that could identify your device is ever collected. This is separate from, and unrelated to, the curation pipeline's own internal run health, which isn't about the app you use at all.",
 
   aboutWhoItsForHeading: "Who it's for",
   aboutWhoItsForParagraph:
@@ -101,7 +115,7 @@ export const strings = {
 
   aboutHowToUseHeading: "How to use it",
   aboutUnmuteInstructionHtml:
-    "Just open it — a channel starts playing right away, muted at first. Tap the unmute button (or press <kbd>M</kbd>) to turn on sound.",
+    "Just open it — a channel starts playing right away, with sound. If your browser blocks that until you interact with the page, tap anywhere (or press any key) once to start it.",
   aboutGuideInstructionHtml:
     "To see what's on or switch channels, open the guide — tap <strong>Guide</strong> in the toolbar (or press <kbd>G</kbd>), then use the up/down arrows or a vertical swipe to move between channels, and press <kbd>Enter</kbd> (or tap, or swipe right) to tune in. Press <kbd>Esc</kbd> to close the guide.",
   aboutGoLiveInstructionHtml:
@@ -120,6 +134,20 @@ export const strings = {
   privacyWatchBeaconHeading: "Anonymous channel-watch counter",
   privacyWatchBeaconParagraph:
     "To help decide which channels are worth curating further, the app sends a single anonymous signal when you've watched a channel for a sustained stretch: the channel's name, and nothing else. This is sent to a small Cloudflare Worker we run, which checks only that the request came from this site and that the channel is a real one, then increments a weekly counter for that channel. No IP address, device identifier, user-agent, or any other information is read or stored — just an aggregate count of how many times each channel was watched that week.",
+
+  // Ticket #233 (part of spec #231, ADR-0027): the TV app health signal's
+  // own disclosure, parallel to privacyWatchBeaconParagraph above.
+  privacyTvHealthHeading: "Anonymous Android TV app health signal",
+  privacyTvHealthParagraph:
+    "The Android TV app anonymously reports two kinds of trouble to the same small Cloudflare Worker above: the app's content failing to load, and an uncaught error in the loaded page. A repeated identical failure during the same app session is only counted once. These counts are kept in their own separate store from the channel-watch counter, with no stack trace, device identifier, or session identifier of any kind — just an aggregate count of how many times each kind of trouble happened that week. This is unrelated to the curation pipeline's own internal run-health tracking, which isn't about the app you use at all.",
+
+  // ticket #234, part of spec #231 (ADR-0028) — Cloudflare Web Analytics is
+  // the one genuinely third-party signal on this page; every other section
+  // here describes a first-party signal that never leaves this project's
+  // own Worker.
+  privacySiteAnalyticsHeading: "Site analytics (Cloudflare Web Analytics)",
+  privacySiteAnalyticsParagraph:
+    "The site and the Android TV app also use Cloudflare Web Analytics, a free, cookie-less analytics product, to see overall traffic shape — page views, referrers, countries, and device/browser mix. Unlike every other signal described on this page, this one is genuinely third-party: it's sent directly from your browser to Cloudflare's own analytics product, not to this project's own Worker. It uses no cookie, no fingerprinting, and requires no consent banner, but it is the one case where data about your visit leaves this project's own infrastructure entirely.",
 
   privacyYoutubeHeading: "YouTube's embedded player",
   privacyYoutubeParagraph:
@@ -151,4 +179,51 @@ export const strings = {
   suggestSuccessMessage: "Thanks — we'll take a look.",
   suggestInvalidUrlMessage: "That doesn't look like a YouTube link. Please check the URL and try again.",
   suggestErrorMessage: "Something went wrong. Please try again later.",
+
+  // privacy.html prose (ticket #226, part of spec #224) — the Viewer
+  // feedback feature's own disclosure, following ADR-0027's settled design.
+  privacyFeedbackHeading: "Feedback you choose to send",
+  privacyFeedbackParagraph:
+    "If you send us feedback — written on the website, or a short voice recording on the Android TV app — it's sent to a small Cloudflare Worker we run, along with which platform and which channel or page you were on. You don't have to identify yourself: on the website you can optionally leave an email address if you'd like a reply; the Android TV app doesn't ask for one at all. Feedback is sent privately to us, never posted publicly, and is automatically deleted — including any voice recording and email address — 90 days after you send it.",
+
+  // feedback.html — the phone/web Feedback form itself (ticket #227, part
+  // of spec #224). The "Feedback" nav link label is shared across
+  // index.html/about.html/privacy.html/feedback.html's headers (ticket
+  // #200's own About/Privacy nav-link pattern).
+  feedbackNavLabel: "Feedback",
+  feedbackPageHeading: "Feedback",
+  feedbackPageIntro:
+    "Tell us about a bug, a request, or just say hello — you don't need to leave your name or email.",
+  feedbackTextLabel: "Your feedback",
+  feedbackEmailLabel: "Email (optional, for a reply)",
+  feedbackSubmitLabel: "Send feedback",
+  feedbackSubmittingLabel: "Sending…",
+  feedbackSuccessMessage: "Thanks for your feedback!",
+  feedbackEmptyErrorMessage: "Please write some feedback before sending.",
+  // Shown only when fetch() itself throws/rejects (a real network error,
+  // the Worker unreachable) — worker/feedback.js always responds 204 on
+  // every outcome (accepted, rate-limited, bad origin, malformed), so this
+  // app has no way to show a true "your feedback was rejected" state and
+  // doesn't try to (see worker/README-feedback.md).
+  feedbackErrorMessage:
+    "Something went wrong sending your feedback. Check your connection and try again.",
+
+  // Android TV Home screen's Voice note control (docs/tv-home.js +
+  // docs/tv-voice-note-ui.js, ticket #228, part of spec #224) — its own
+  // one-item navigable region (ADR-0024's pattern), pressed once to start
+  // recording and again to stop and immediately submit, capped at 60s, no
+  // playback/review step. Prefixed "voiceNote" (rather than reusing
+  // "feedback*" like #227's phone/web keys just above) because this is a
+  // genuinely different submission shape (audio, not text) with its own
+  // distinct success/error copy — a real key collision surfaced merging the
+  // two tickets' independent work, resolved by disambiguating the names
+  // rather than picking one ticket's copy to silently win.
+  // voiceNoteControlIdleLabel also doubles as this control's resting
+  // accessible name (its own visible label text, not a separate aria-label
+  // — same convention as #lang-toggle's own labels).
+  voiceNoteControlIdleLabel: "Send Feedback",
+  voiceNoteControlRecordingLabel: "Recording — press to stop and send",
+  voiceNoteMicDeniedMessage: "Feedback needs microphone access. Please allow it in your device settings.",
+  voiceNoteSuccessMessage: "Thanks — your feedback was sent.",
+  voiceNoteErrorMessage: "Couldn't send your feedback. Please try again.",
 };

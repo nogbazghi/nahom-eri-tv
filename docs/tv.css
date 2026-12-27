@@ -34,9 +34,9 @@ body {
 }
 
 /* #player-wrap fills the whole screen instead of style.css's bounded
-   16:9-within-a-960px-column treatment — the corner badge/unmute/Go to
-   Live overlays below are positioned relative to this full viewport, not
-   a phone-sized video frame. */
+   16:9-within-a-960px-column treatment — the corner badge/Go to Live
+   overlays below are positioned relative to this full viewport, not a
+   phone-sized video frame. */
 #player-wrap {
   position: absolute;
   inset: 0;
@@ -69,7 +69,7 @@ body {
   display: none;
 }
 
-/* ---------- TV-scale corner badge / Go to Live / unmute ---------- */
+/* ---------- TV-scale corner badge / Go to Live ---------- */
 
 #corner-badge {
   top: 2.5rem;
@@ -94,25 +94,16 @@ body {
   max-width: 60ch;
 }
 
-#unmute,
 #go-live {
   bottom: 2.5rem;
   font-size: 1.05rem;
   padding: 0.7rem 1.4rem;
-}
-
-#unmute {
-  right: 2.5rem;
-}
-
-#go-live {
   left: 2.5rem;
 }
 
 /* D-pad focus rings sized to actually read from a couch, not a mouse-hover
    outline — the one new "focus treatment" this screen needs, since Go to
-   Live/unmute/retry are its only focusable controls (no tile grid yet). */
-#unmute:focus-visible,
+   Live/retry are its only focusable controls (no tile grid yet). */
 #go-live:focus-visible,
 #player-stall-retry:focus-visible {
   outline: 3px solid var(--accent);
@@ -173,6 +164,65 @@ body {
 .tv-lang-toggle:focus-visible {
   outline: 3px solid var(--fg);
   outline-offset: 3px;
+}
+
+/* Ticket #228 (part of spec #224): the Voice note control, pinned to the
+   opposite top corner from .tv-lang-toggle above and reachable the same
+   way — this screen's own second (really third, chained above the
+   language switch) one-item nav region, not a tile-grid item. */
+.tv-voice-note-control {
+  position: fixed;
+  top: 2rem;
+  left: 3rem;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  background: var(--surface);
+  color: var(--fg);
+  border: 2px solid transparent;
+  border-radius: 999px;
+  padding: 0.6rem 1.3rem;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.tv-voice-note-control-icon {
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+/* Recording state: the same accent color this screen's favorite badge
+   already uses (tv-tile-favorite-badge), so "something is actively
+   happening" reads consistently across this screen's own controls. */
+.tv-voice-note-control[data-state="recording"] {
+  background: var(--accent);
+  color: var(--bg);
+  border-color: var(--accent);
+}
+
+.tv-voice-note-control:focus-visible {
+  outline: 3px solid var(--fg);
+  outline-offset: 3px;
+}
+
+.tv-voice-note-status {
+  position: fixed;
+  top: 5.25rem;
+  left: 3rem;
+  z-index: 3;
+  max-width: 22rem;
+  background: var(--surface);
+  color: var(--fg);
+  padding: 0.7rem 1.1rem;
+  border-radius: 0.5rem;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.tv-voice-note-status[hidden] {
+  display: none;
 }
 
 .tv-group {
@@ -238,6 +288,28 @@ body {
   width: 100%;
   height: 100%;
   border: 0;
+  /* Purely decorative (tabIndex=-1, muted/autoplay, no controls) — without
+     this, once it's inserted over a tile a viewer is still pressing (ticket
+     #221's long-press can easily outlast the preview's own debounce, which
+     happens to be the same ~600ms), it silently swallows the mouseup/click
+     meant for the tile button beneath it. */
+  pointer-events: none;
+}
+
+/* Ticket #221/ADR-0026: shows every available tile's current favorited
+   state — reuses the same glyphs favorites-ui.js's phone/web toggle button
+   already uses (★ filled / ☆ outline), just as a fixed overlay rather than
+   a separate control, since marking one here is a long-press gesture on
+   the tile itself, not a second focusable element. */
+.tv-tile-favorite-badge {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  font-size: 1.3rem;
+  line-height: 1;
+  color: var(--accent);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
 }
 
 .tv-tile-meta {

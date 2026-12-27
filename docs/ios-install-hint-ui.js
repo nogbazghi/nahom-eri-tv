@@ -6,27 +6,19 @@
 // itself — all the side-effecting (navigator/localStorage/DOM) code lives
 // here, so the decision logic stays pure and unit-testable.
 import { shouldShowIosInstallHint, detectIsIOS, detectIsStandalone } from "./ios-install-hint.js";
+import { readString, writeString } from "./safe-storage.js";
 
 const DISMISSED_KEY = "eriTvIosInstallHintDismissed";
 
 function readDismissed() {
-  try {
-    return localStorage.getItem(DISMISSED_KEY) === "true";
-  } catch {
-    // Private browsing / storage disabled: fail safe by never persisting,
-    // which just means the hint may reappear next visit — not shown twice
-    // in the same session's DOM either way.
-    return false;
-  }
+  // Private browsing / storage disabled: fail safe by never persisting,
+  // which just means the hint may reappear next visit — not shown twice
+  // in the same session's DOM either way.
+  return readString(DISMISSED_KEY, "false") === "true";
 }
 
 function persistDismissed() {
-  try {
-    localStorage.setItem(DISMISSED_KEY, "true");
-  } catch {
-    // Nothing more we can do if storage is unavailable; the banner still
-    // hides for the current page view.
-  }
+  writeString(DISMISSED_KEY, "true");
 }
 
 const banner = document.getElementById("ios-install-hint");

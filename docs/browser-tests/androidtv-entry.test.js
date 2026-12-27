@@ -104,11 +104,24 @@ async function routeTileMedia(page) {
   );
 }
 
+// ADR-0028's Cloudflare Web Analytics beacon (docs/androidtv.html's own
+// <script defer src="https://static.cloudflareinsights.com/beacon.min.js">)
+// is unreachable from this sandboxed test run, same no-real-network-
+// dependency reasoning as routeTileMedia above — stubbed to a trivial empty
+// response so it neither fails (which `trackPageErrors` would catch) nor
+// depends on whether this environment can actually reach Cloudflare's CDN.
+async function routeWebAnalyticsBeacon(page) {
+  await page.route("https://static.cloudflareinsights.com/beacon.min.js", (route) =>
+    route.fulfill({ contentType: "application/javascript", body: "" })
+  );
+}
+
 async function gotoEntryPage(page) {
   await page.route("https://www.youtube.com/iframe_api", (route) =>
     route.fulfill({ contentType: "application/javascript", body: fakeIframeApiSource() })
   );
   await routeTileMedia(page);
+  await routeWebAnalyticsBeacon(page);
   const response = await page.goto(`${baseUrl}/${ENTRY_PAGE}`, { waitUntil: "load" });
   // Guards every test below against a false pass off a missing/404 page —
   // an absent #cast-button proves nothing if the page itself never loaded.
@@ -302,6 +315,202 @@ test(`${ENTRY_PAGE} shows a muted preview clip on focus, replacing the thumbnail
   }
 });
 
+// Ticket #221 (part of spec #220, ADR-0026): a long-press on a focused tile
+// toggles its favorite status instead of opening the Player screen; a short
+// press keeps opening it exactly as before.
+test(`${ENTRY_PAGE} long-press on a tile toggles its favorited state instead of opening the Player screen; short-press still opens it`, async () => {
+  const page = await browser.newPage();
+  try {
+    await gotoEntryPage(page);
+
+    await page.keyboard.press("ArrowRight"); // focus the first tile
+    const channel = await focusedChannel(page);
+    assert.notEqual(channel, null, "test setup invalid: expected a tile to be focused");
+    const tileSelector = `.tv-tile[data-channel="${channel}"]`;
+
+    const before = await page.$eval(tileSelector, (el) => el.getAttribute("aria-label"));
+
+    await page.keyboard.down("Enter");
+    await page.waitForTimeout(700); // past the ~600ms long-press threshold
+    await page.keyboard.up("Enter");
+
+    const homeHiddenAfterLongPress = await page.evaluate(
+      () => document.getElementById("tv-home-screen").hidden,
+    );
+    assert.equal(homeHiddenAfterLongPress, false, "expected a long-press to NOT open the Player screen");
+
+    const afterLongPress = await page.$eval(tileSelector, (el) => el.getAttribute("aria-label"));
+    assert.notEqual(afterLongPress, before, "expected the long-press to change the tile's aria-label");
+
+    // Short press (quick down+up) on the same now-focused tile still opens
+    // the Player screen, unchanged.
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await page.waitForFunction(() => document.getElementById("tv-player-screen").hidden === false, null, {
+      timeout: 2000,
+    });
+  } finally {
+    await page.close();
+  }
+});
+
+test(`${ENTRY_PAGE} holding a long-press well past the threshold toggles the favorite exactly once`, async () => {
+  const page = await browser.newPage();
+  try {
+    await gotoEntryPage(page);
+
+    await page.keyboard.press("ArrowRight");
+    const channel = await focusedChannel(page);
+    assert.notEqual(channel, null, "test setup invalid: expected a tile to be focused");
+    const tileSelector = `.tv-tile[data-channel="${channel}"]`;
+    const before = await page.$eval(tileSelector, (el) => el.getAttribute("aria-label"));
+
+    await page.keyboard.down("Enter");
+    await page.waitForTimeout(1500); // well past the ~600ms threshold, not just past it
+    await page.keyboard.up("Enter");
+
+    const after = await page.$eval(tileSelector, (el) => el.getAttribute("aria-label"));
+    assert.notEqual(after, before, "expected exactly one toggle, not zero");
+
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("eriTvFavorites") ?? "[]"));
+    assert.equal(
+      stored.filter((name) => name === channel).length,
+      1,
+      "expected the channel to appear exactly once in storage, not toggled back off by a second firing",
+    );
+  } finally {
+    await page.close();
+  }
+});
+
+test(`${ENTRY_PAGE} a long-press adds the tile to the Favorites section and keeps D-pad focus on it`, async () => {
+  const page = await browser.newPage();
+  try {
+    await gotoEntryPage(page);
+
+    // No pre-existing favorites — the Favorites section shouldn't exist yet.
+    const headingsBefore = await page.evaluate(() =>
+      Array.from(document.querySelectorAll(".tv-group-heading")).map((el) => el.textContent),
+    );
+    assert.ok(!headingsBefore.includes("Favorites"), "test setup invalid: expected no Favorites section yet");
+
+    await page.keyboard.press("ArrowRight");
+    const channel = await focusedChannel(page);
+    assert.notEqual(channel, null, "test setup invalid: expected a tile to be focused");
+
+    await page.keyboard.down("Enter");
+    await page.waitForTimeout(700);
+    await page.keyboard.up("Enter");
+
+    await page.waitForFunction(
+      () => Array.from(document.querySelectorAll(".tv-group-heading")).some((el) => el.textContent === "Favorites"),
+      null,
+      { timeout: 2000 },
+    );
+
+    const favoritesGroupChannels = await page.evaluate(() => {
+      const heading = Array.from(document.querySelectorAll(".tv-group-heading")).find(
+        (el) => el.textContent === "Favorites",
+      );
+      return Array.from(heading.closest(".tv-group").querySelectorAll(".tv-tile")).map((t) => t.dataset.channel);
+    });
+    assert.ok(favoritesGroupChannels.includes(channel), "expected the toggled channel in the new Favorites section");
+
+    const refocusedChannel = await focusedChannel(page);
+    assert.equal(refocusedChannel, channel, "expected D-pad focus to stay on the toggled channel's tile after the re-render");
+
+    // The stable full-list copy, not the Favorites-section one that can
+    // vanish on a later un-favorite — same reasoning app.js's own
+    // onFavoriteToggled() already established.
+    const refocusedInFavorites = await page.evaluate(
+      () => document.activeElement.closest(".tv-group--favorites") !== null,
+    );
+    assert.equal(refocusedInFavorites, false, "expected focus on the full-list copy, not the Favorites-section one");
+  } finally {
+    await page.close();
+  }
+});
+
+test(`${ENTRY_PAGE} a long-press on a Live event tile is a no-op`, async () => {
+  const page = await browser.newPage();
+  try {
+    // Same synthetic always-visible Live event fixture as the group-order
+    // test above, so this one is deterministic regardless of when it runs.
+    await page.route(`${baseUrl}/data/videos.json`, async (route) => {
+      const response = await route.fetch();
+      const data = await response.json();
+      data.liveEvents = [
+        {
+          id: "live-event-fixture",
+          displayName: "Fixture Live Event",
+          title: "Fixture Live Event",
+          scheduledStart: new Date().toISOString(),
+        },
+      ];
+      await route.fulfill({ response, json: data });
+    });
+    await gotoEntryPage(page);
+    await page.waitForFunction(() => document.querySelectorAll(".tv-group-heading").length >= 1, null, {
+      timeout: 2000,
+    });
+
+    // renderHome()'s own initial focusWhere() already lands on index 0 (the
+    // Live events group renders first) the moment the page loads, before any
+    // key is pressed — no ArrowRight needed to get there.
+    const focusedIsLiveEvent = await page.evaluate(
+      () => document.activeElement?.closest(".tv-tile") !== null && document.activeElement?.dataset?.channel === undefined,
+    );
+    assert.ok(focusedIsLiveEvent, "test setup invalid: expected the Live event tile already focused on initial load");
+
+    const storedBefore = await page.evaluate(() => localStorage.getItem("eriTvFavorites"));
+
+    await page.keyboard.down("Enter");
+    await page.waitForTimeout(700);
+    await page.keyboard.up("Enter");
+
+    const storedAfter = await page.evaluate(() => localStorage.getItem("eriTvFavorites"));
+    assert.equal(storedAfter, storedBefore, "expected a long-press on a Live event tile to change nothing in storage");
+
+    const homeHidden = await page.evaluate(() => document.getElementById("tv-home-screen").hidden);
+    assert.equal(homeHidden, false, "expected the Home screen to still be showing (no Player screen opened either)");
+  } finally {
+    await page.close();
+  }
+});
+
+test(`${ENTRY_PAGE} a mouse long-press (mousedown/mouseup) toggles the favorite the same way; a short click still opens the Player screen`, async () => {
+  const page = await browser.newPage();
+  try {
+    await gotoEntryPage(page);
+
+    const tile = page.locator(".tv-tile[data-channel]").first();
+    const channel = await tile.evaluate((el) => el.dataset.channel);
+    const before = await tile.evaluate((el) => el.getAttribute("aria-label"));
+
+    await tile.hover();
+    await page.mouse.down();
+    await page.waitForTimeout(700);
+    await page.mouse.up();
+
+    const homeHiddenAfterLongPress = await page.evaluate(
+      () => document.getElementById("tv-home-screen").hidden,
+    );
+    assert.equal(homeHiddenAfterLongPress, false, "expected a mouse long-press to NOT open the Player screen");
+
+    const afterLongPress = await page.$eval(`.tv-tile[data-channel="${channel}"]`, (el) => el.getAttribute("aria-label"));
+    assert.notEqual(afterLongPress, before, "expected the mouse long-press to change the tile's aria-label");
+
+    // A short, normal click on the same (now re-rendered) tile still opens
+    // the Player screen, unchanged.
+    await page.locator(`.tv-tile[data-channel="${channel}"]`).first().click();
+    await page.waitForFunction(() => document.getElementById("tv-player-screen").hidden === false, null, {
+      timeout: 2000,
+    });
+  } finally {
+    await page.close();
+  }
+});
+
 test(`${ENTRY_PAGE} opens the Player screen tuned to the selected channel, and Escape returns to Home`, async () => {
   const page = await browser.newPage();
   try {
@@ -440,6 +649,77 @@ test(`${ENTRY_PAGE} ArrowUp from the top tile row reaches the language switch; A
       refocusedChannel,
       topRowChannel,
       "expected ArrowDown from the switch to return focus to the last-remembered tile, not always the first",
+    );
+  } finally {
+    await page.close();
+  }
+});
+
+// Ticket #228 (part of spec #224): the Voice note control is a third
+// navigable region, chained one further ArrowUp above the language switch
+// (see tv-home.js's own ARROW_HANDLERS comment) — this only covers D-pad
+// reachability/focus, not real microphone recording, which Playwright has no
+// seam for (hand-verified instead, see android-tv/device-observations.md).
+test(`${ENTRY_PAGE} ArrowUp from the language switch reaches the Voice note control; ArrowDown returns to the switch; Left/Right there are no-ops`, async () => {
+  const page = await browser.newPage();
+  try {
+    await gotoEntryPage(page);
+
+    await page.keyboard.press("ArrowRight"); // establish focus on a top-row tile
+    await page.keyboard.press("ArrowUp"); // reach the language switch (existing ADR-0024 behavior)
+    let focusedId = await page.evaluate(() => document.activeElement?.id ?? null);
+    assert.equal(focusedId, "lang-toggle", "test setup invalid: expected the language switch focused first");
+
+    await page.keyboard.press("ArrowUp");
+    focusedId = await page.evaluate(() => document.activeElement?.id ?? null);
+    assert.equal(focusedId, "tv-voice-note-control", "expected ArrowUp from the language switch to reach the Voice note control");
+
+    await page.keyboard.press("ArrowLeft");
+    focusedId = await page.evaluate(() => document.activeElement?.id ?? null);
+    assert.equal(focusedId, "tv-voice-note-control", "expected ArrowLeft on the Voice note control to be a no-op");
+
+    await page.keyboard.press("ArrowRight");
+    focusedId = await page.evaluate(() => document.activeElement?.id ?? null);
+    assert.equal(focusedId, "tv-voice-note-control", "expected ArrowRight on the Voice note control to be a no-op");
+
+    await page.keyboard.press("ArrowDown");
+    focusedId = await page.evaluate(() => document.activeElement?.id ?? null);
+    assert.equal(focusedId, "lang-toggle", "expected ArrowDown from the Voice note control to return to the language switch");
+  } finally {
+    await page.close();
+  }
+});
+
+// Confirms the existing tile-grid/language-switch navigation stays exactly
+// as ticket #196 established it — the acceptance criterion that this new
+// region must not disrupt it, not just that the new region itself works.
+test(`${ENTRY_PAGE} the feedback control doesn't disrupt the tile grid's or language switch's existing D-pad navigation`, async () => {
+  const page = await browser.newPage();
+  try {
+    await gotoEntryPage(page);
+
+    await page.keyboard.press("ArrowRight");
+    const topRowChannel = await focusedChannel(page);
+    assert.notEqual(topRowChannel, null, "test setup invalid: expected a tile to be focused");
+
+    await page.keyboard.press("ArrowUp");
+    let focusedId = await page.evaluate(() => document.activeElement?.id ?? null);
+    assert.equal(focusedId, "lang-toggle", "expected ArrowUp from the top row to still reach the language switch first");
+
+    const langBeforeLeftRight = await page.evaluate(() => document.documentElement.lang);
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowRight");
+    focusedId = await page.evaluate(() => document.activeElement?.id ?? null);
+    const langAfterLeftRight = await page.evaluate(() => document.documentElement.lang);
+    assert.equal(focusedId, "lang-toggle", "expected Left/Right to still leave focus on the switch, unchanged");
+    assert.equal(langAfterLeftRight, langBeforeLeftRight, "expected Left/Right to still leave the language unchanged");
+
+    await page.keyboard.press("ArrowDown");
+    const refocusedChannel = await focusedChannel(page);
+    assert.equal(
+      refocusedChannel,
+      topRowChannel,
+      "expected ArrowDown from the switch to still return focus to the last-remembered tile",
     );
   } finally {
     await page.close();

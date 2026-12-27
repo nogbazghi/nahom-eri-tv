@@ -15,6 +15,7 @@ ran it from.
 
 ## What's here
 
-- **`pre-push`** — runs the same checks CI runs (`node --test`, `pytest`)
-  before a push is allowed to proceed. Skip it for one push with
-  `git push --no-verify`.
+- **`pre-push`** — runs the same checks CI runs: `node --test` across both
+  `docs/` and `worker/`, the `browser-tests` Playwright suite (installing
+  Playwright/Chromium under `docs/` if not already present), and `pytest`.
+  Skip it for one push with `git push --no-verify`.

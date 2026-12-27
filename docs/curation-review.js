@@ -135,16 +135,6 @@ export function countGroupDecisions(group, decisions) {
   return { approved, rejected, duplicate, undecided };
 }
 
-// "Finish review" stays disabled until every candidate in the run has a
-// decision (spec #105's "Finishing a review" decision) — checked per
-// candidate rather than by comparing counts, so a decision keyed under a
-// stale/unknown id can never make an incomplete run look finished.
-export function isReviewComplete(groups, decisions) {
-  return groups.every((group) =>
-    group.candidates.every((candidate) => decisions[candidateKey(candidate)] !== undefined),
-  );
-}
-
 // Computes which videos stay (approved), which go to the blocklist
 // (rejected, with their reason), which are merely dropped from this run
 // (duplicates, scoped by (id, source) — see ADR-0019), and which are set

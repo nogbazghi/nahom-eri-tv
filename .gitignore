@@ -15,3 +15,6 @@ scratch/
 
 # Curation pipeline transient output (hand-off to the GitHub Actions workflow)
 curation/.pending/
+
+# archify skill's local diagram-generation cache
+.archify/

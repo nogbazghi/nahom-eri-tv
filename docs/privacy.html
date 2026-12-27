@@ -20,6 +20,7 @@
     <nav class="site-nav">
       <a href="index.html">TV</a>
       <a href="about.html">About</a>
+      <a href="feedback.html" data-i18n="feedbackNavLabel">Feedback</a>
       <button id="lang-toggle" type="button" class="lang-switch" role="switch" aria-checked="false">
         <span class="lang-switch-thumb" aria-hidden="true"></span>
         <span class="lang-switch-label" data-lang="en">English</span>
@@ -51,6 +52,33 @@
       that week.
     </p>
 
+    <h2 data-i18n="privacyTvHealthHeading">Anonymous Android TV app health signal</h2>
+    <p data-i18n="privacyTvHealthParagraph">
+      The Android TV app anonymously reports two kinds of trouble to the
+      same small Cloudflare Worker above: the app's content failing to
+      load, and an uncaught error in the loaded page. A repeated identical
+      failure during the same app session is only counted once. These
+      counts are kept in their own separate store from the channel-watch
+      counter, with no stack trace, device identifier, or session
+      identifier of any kind — just an aggregate count of how many times
+      each kind of trouble happened that week. This is unrelated to the
+      curation pipeline's own internal run-health tracking, which isn't
+      about the app you use at all.
+    </p>
+
+    <h2 data-i18n="privacySiteAnalyticsHeading">Site analytics (Cloudflare Web Analytics)</h2>
+    <p data-i18n="privacySiteAnalyticsParagraph">
+      The site and the Android TV app also use Cloudflare Web Analytics, a
+      free, cookie-less analytics product, to see overall traffic shape —
+      page views, referrers, countries, and device/browser mix. Unlike
+      every other signal described on this page, this one is genuinely
+      third-party: it's sent directly from your browser to Cloudflare's own
+      analytics product, not to this project's own Worker. It uses no
+      cookie, no fingerprinting, and requires no consent banner, but it is
+      the one case where data about your visit leaves this project's own
+      infrastructure entirely.
+    </p>
+
     <h2 data-i18n="privacyYoutubeHeading">YouTube's embedded player</h2>
     <p data-i18n="privacyYoutubeParagraph">
       Every video plays through YouTube's own embedded player, loaded
@@ -59,6 +87,19 @@
       Google's own privacy policies, separate from anything described above
       — Nahom Eri TV has no visibility into, or control over, what it
       collects.
+    </p>
+
+    <h2 data-i18n="privacyFeedbackHeading">Feedback you choose to send</h2>
+    <p data-i18n="privacyFeedbackParagraph">
+      If you send us feedback — written on the website, or a short voice
+      recording on the Android TV app — it's sent to a small Cloudflare
+      Worker we run, along with which platform and which channel or page
+      you were on. You don't have to identify yourself: on the website you
+      can optionally leave an email address if you'd like a reply; the
+      Android TV app doesn't ask for one at all. Feedback is sent privately
+      to us, never posted publicly, and is automatically deleted —
+      including any voice recording and email address — 90 days after you
+      send it.
     </p>
   </main>
 
