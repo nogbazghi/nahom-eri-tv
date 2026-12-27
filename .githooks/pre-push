@@ -18,7 +18,12 @@ node --test docs/*.test.js worker/*.test.js
 
 echo "pre-push: browser-tests"
 (cd docs && npm ci && npx playwright install --with-deps chromium)
-node --test docs/browser-tests/*.test.js
+# Capped rather than left at node's default (one headless Chromium per test
+# file, all in parallel) — on a modest machine that many Chromium instances
+# contending for CPU made timing-sensitive tests (autoplay-gesture-unlock,
+# tile-preview-debounce, youtube-player-stall-fallback) flake under real
+# setTimeout thresholds, even though each passes reliably alone.
+node --test --test-concurrency=4 docs/browser-tests/*.test.js
 
 echo "pre-push: pytest"
 pytest curation/tests/
