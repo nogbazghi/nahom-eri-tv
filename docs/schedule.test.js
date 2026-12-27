@@ -6,6 +6,7 @@ import {
   currentPosition,
   videosForChannel,
   channelNowState,
+  dayViewEntries,
 } from "./schedule.js";
 
 test("totalDuration: sums the duration of every video in the list", () => {
@@ -71,4 +72,66 @@ test("channelNowState: a channel with an empty video list reports no position", 
   assert.deepEqual(videos, []);
   assert.equal(index, -1);
   assert.equal(offset, 0);
+});
+
+test("dayViewEntries: an empty video list returns no entries", () => {
+  const dayStartMs = 0;
+  const dayEndMs = 24 * 60 * 60 * 1000;
+  assert.deepEqual(dayViewEntries([], 0, dayStartMs, dayEndMs), []);
+});
+
+test("dayViewEntries: a lineup with zero total duration returns no entries", () => {
+  const videos = [{ duration: 0 }, { duration: 0 }];
+  const dayStartMs = 0;
+  const dayEndMs = 24 * 60 * 60 * 1000;
+  assert.deepEqual(dayViewEntries(videos, 0, dayStartMs, dayEndMs), []);
+});
+
+test("dayViewEntries: a lineup starting exactly at dayStartMs returns its entries in order", () => {
+  const videos = [{ id: "a", duration: 60 }, { id: "b", duration: 90 }];
+  const scheduleStartMs = 0;
+  const dayStartMs = 0;
+  const dayEndMs = 150_000; // exactly one full cycle (60s + 90s), in ms
+  assert.deepEqual(dayViewEntries(videos, scheduleStartMs, dayStartMs, dayEndMs), [
+    { video: videos[0], startMs: 0, endMs: 60_000 },
+    { video: videos[1], startMs: 60_000, endMs: 150_000 },
+  ]);
+});
+
+test("dayViewEntries: an entry already in progress at dayStartMs keeps its true pre-boundary startMs", () => {
+  const videos = [{ id: "a", duration: 60 }, { id: "b", duration: 90 }];
+  const scheduleStartMs = 0;
+  // dayStartMs falls 20s into video "a"'s airing, which itself started at t=0 — before dayStartMs.
+  const dayStartMs = 20_000;
+  const dayEndMs = 170_000;
+  const entries = dayViewEntries(videos, scheduleStartMs, dayStartMs, dayEndMs);
+  assert.deepEqual(entries[0], { video: videos[0], startMs: 0, endMs: 60_000 });
+});
+
+test("dayViewEntries: an entry from a prior cycle already in progress at dayStartMs starts before t=0", () => {
+  const videos = [{ id: "a", duration: 60 }, { id: "b", duration: 90 }];
+  // The lineup's schedule start (130s) is itself mid-way through a cycle relative to
+  // dayStartMs=0, so the airing in progress at dayStartMs began in the previous cycle.
+  const scheduleStartMs = 130_000;
+  const dayStartMs = 0;
+  const dayEndMs = 150_000;
+  const entries = dayViewEntries(videos, scheduleStartMs, dayStartMs, dayEndMs);
+  assert.deepEqual(entries[0], { video: videos[0], startMs: -20_000, endMs: 40_000 });
+});
+
+test("dayViewEntries: covers every real occurrence for a lineup that loops more than once in a day, leaving the trailing entry unclipped", () => {
+  const videos = [{ id: "a", duration: 60 }, { id: "b", duration: 90 }];
+  const scheduleStartMs = 0;
+  const dayStartMs = 0;
+  // One cycle is 150s; ask for a window that spans two full cycles plus 10s into a third,
+  // so the last entry (video "a") runs 10s past dayEndMs and must not be clipped.
+  const dayEndMs = 310_000;
+  const entries = dayViewEntries(videos, scheduleStartMs, dayStartMs, dayEndMs);
+  assert.deepEqual(entries, [
+    { video: videos[0], startMs: 0, endMs: 60_000 },
+    { video: videos[1], startMs: 60_000, endMs: 150_000 },
+    { video: videos[0], startMs: 150_000, endMs: 210_000 },
+    { video: videos[1], startMs: 210_000, endMs: 300_000 },
+    { video: videos[0], startMs: 300_000, endMs: 360_000 },
+  ]);
 });
