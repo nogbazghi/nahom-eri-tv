@@ -18,11 +18,17 @@ const CHANNEL_NAMES = ["Alpha Channel", "Beta Channel", "Gamma Network"];
 
 function fixtureLineup() {
   const schedules = {};
+  const videos = [];
   for (const name of CHANNEL_NAMES) {
     schedules[name] = { scheduleStart: "2026-01-01T00:00:00.000Z" };
+    // One video per channel so every row renders available (not
+    // aria-disabled) and so guideNav — which skips aria-disabled rows
+    // entirely — has something real to focus (ticket #262, part of spec
+    // #248).
+    videos.push({ id: `${name}-1`, title: `${name} video`, duration: 600, channels: [name] });
   }
   return {
-    videos: [],
+    videos,
     schedules,
     liveEvents: [
       {
@@ -155,6 +161,53 @@ test("a 'No channels match' message appears when the query matches nothing, and 
 
     await page.fill("#guide-filter-input", "alpha");
     assert.equal(await page.isHidden("#guide-filter-empty"), true);
+  } finally {
+    await page.close();
+  }
+});
+
+test("Down-arrow and Enter from the filter input hand focus to the first visible matching row", async () => {
+  const page = await browser.newPage();
+  try {
+    await openGuideWithFixture(page);
+    await page.fill("#guide-filter-input", "Channel"); // matches Alpha Channel, Beta Channel — not Gamma Network
+
+    await page.locator("#guide-filter-input").press("ArrowDown");
+    assert.equal(
+      await page.evaluate(() => document.activeElement.dataset.channel),
+      "Alpha Channel"
+    );
+
+    await page.locator("#guide-filter-input").focus();
+    await page.locator("#guide-filter-input").press("Enter");
+    assert.equal(
+      await page.evaluate(() => document.activeElement.dataset.channel),
+      "Alpha Channel"
+    );
+  } finally {
+    await page.close();
+  }
+});
+
+test("typing further moves focus off a row the new query just hid, onto the first still-visible match", async () => {
+  const page = await browser.newPage();
+  try {
+    await openGuideWithFixture(page);
+    await page.fill("#guide-filter-input", "Channel"); // matches Alpha Channel, Beta Channel
+    await page.locator("#guide-filter-input").press("ArrowDown");
+    assert.equal(
+      await page.evaluate(() => document.activeElement.dataset.channel),
+      "Alpha Channel"
+    );
+
+    await page.fill("#guide-filter-input", "Beta"); // hides Alpha Channel, the currently-focused row
+
+    assert.deepEqual(await channelListNames(page), ["Beta Channel"]);
+    assert.equal(
+      await page.evaluate(() => document.activeElement.dataset.channel),
+      "Beta Channel",
+      "focus should move to the first still-visible matching row rather than vanish"
+    );
   } finally {
     await page.close();
   }
