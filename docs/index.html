@@ -73,6 +73,26 @@
         <div id="schedule-message" class="schedule-message" role="status" hidden></div>
 
         <div id="guide-panel" hidden>
+          <div id="guide-filter-bar" class="guide-filter-bar">
+            <label for="guide-filter-input" class="visually-hidden" data-i18n="searchChannelsLabel">Search channels</label>
+            <input
+              id="guide-filter-input"
+              class="guide-filter-input"
+              type="text"
+              autocomplete="off"
+              data-i18n-placeholder="searchChannelsPlaceholder"
+              placeholder="Search channels"
+            />
+            <button
+              id="guide-filter-clear"
+              class="guide-filter-clear touch-target"
+              type="button"
+              data-i18n-aria-label="clearChannelFilterAriaLabel"
+              aria-label="Clear channel search"
+              hidden
+            >×</button>
+          </div>
+          <div id="guide-filter-empty" class="guide-filter-empty" role="status" hidden data-i18n="noChannelsMatchLabel">No channels match</div>
           <div id="guide-rows"></div>
         </div>
 

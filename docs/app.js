@@ -9,6 +9,7 @@ import { isChannelAvailable } from "./channel-availability.js";
 import { createListNav } from "./nav.js";
 import { createFavoriteToggle, getFavorites, pruneFavorites } from "./favorites-ui.js";
 import { buildGuideSections } from "./guide-sections.js";
+import { filterChannelNames } from "./guide-filter.js";
 import {
   setPlatform,
   retuneWatchTracking,
@@ -39,6 +40,12 @@ let currentLiveEvent = null;
 let player = null;
 let currentIndex = -1;
 let guideOpen = false;
+// The Channel filter's current query (docs/guide-filter.js), reset to empty
+// every time the guide panel closes (and so also on reopen) — ticket #261,
+// part of spec #248. Only ever read by renderGuide(), which re-derives the
+// Channel list section's rows from it; never written anywhere but the
+// input's own "input" listener and the reset points below.
+let channelFilterQuery = "";
 let playerReady = false;
 // True while a Cast session is active and the remote view (#casting-view)
 // is showing in place of the local player/guide (ticket #40, part of spec
@@ -104,6 +111,9 @@ const playerStallRetryButton = document.getElementById("player-stall-retry");
 const guidePanel = document.getElementById("guide-panel");
 const guideRows = document.getElementById("guide-rows");
 const guideToggle = document.getElementById("guide-toggle");
+const guideFilterInput = document.getElementById("guide-filter-input");
+const guideFilterClear = document.getElementById("guide-filter-clear");
+const guideFilterEmpty = document.getElementById("guide-filter-empty");
 const toolbarChan = document.getElementById("toolbar-chan");
 const scheduleMessageEl = document.getElementById("schedule-message");
 const localView = document.getElementById("local-view");
@@ -546,6 +556,7 @@ function renderGuide() {
 
   const nowMs = Date.now();
   const sections = buildGuideSections(liveEvents, nowMs, getFavorites(), channelNames);
+  let filteredChannelCount = 0;
 
   sections.forEach((section) => {
     if (section.kind === "liveEvents") {
@@ -555,11 +566,15 @@ function renderGuide() {
     } else if (section.kind === "favorites") {
       guideRows.appendChild(buildFavoritesSection(section.items));
     } else if (section.kind === "channels") {
-      section.items.forEach((name) => {
+      const filteredNames = filterChannelNames(channelFilterQuery, section.items);
+      filteredChannelCount = filteredNames.length;
+      filteredNames.forEach((name) => {
         guideRows.appendChild(buildChannelRow(name));
       });
     }
   });
+
+  guideFilterEmpty.hidden = filteredChannelCount > 0;
 }
 
 function openGuide() {
@@ -583,6 +598,17 @@ function closeGuide() {
   guideToggle.textContent = t("guideToggleOpenLabel");
   guideToggle.setAttribute("aria-expanded", "false");
   guideToggle.focus();
+  clearChannelFilter();
+}
+
+// Resets the Channel filter back to its empty state — every guide close
+// (ticket #261, part of spec #248), and also the "×" button/Escape-while-
+// focused clear action, which share the exact same reset.
+function clearChannelFilter() {
+  channelFilterQuery = "";
+  guideFilterInput.value = "";
+  guideFilterClear.hidden = true;
+  renderGuide();
 }
 
 function toggleGuide() {
@@ -800,6 +826,24 @@ refreshChromeLanguage();
 
 guideToggle.addEventListener("click", toggleGuide);
 goLiveButton.addEventListener("click", goLive);
+
+guideFilterInput.addEventListener("input", () => {
+  channelFilterQuery = guideFilterInput.value;
+  guideFilterClear.hidden = channelFilterQuery.length === 0;
+  renderGuide();
+});
+guideFilterInput.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  // Clears the filter rather than bubbling to the global Escape handler
+  // below, which closes the whole guide — the two are different actions
+  // (ticket #261, part of spec #248).
+  event.stopPropagation();
+  clearChannelFilter();
+});
+guideFilterClear.addEventListener("click", () => {
+  clearChannelFilter();
+  guideFilterInput.focus();
+});
 
 // Dispatched by cast-sender.js (ticket #39/#40) on every Cast session
 // state change — this is the one place app.js learns casting happened at

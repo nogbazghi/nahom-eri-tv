@@ -25,6 +25,14 @@ export const strings = {
   nowLabel: "ሕጂ",
   nothingScheduledLabel: "ዝተመደበ የለን",
 
+  // Channel filter (docs/app.js + docs/guide-filter.js, ticket #261, part of
+  // spec #248). Best-effort draft — see the reviewer note at the top of
+  // this file; please review before merge.
+  searchChannelsLabel: "ቻነላት ድለ",
+  searchChannelsPlaceholder: "ቻነላት ድለ",
+  clearChannelFilterAriaLabel: "ድለያ ቻነል ደምስስ",
+  noChannelsMatchLabel: "ዝሰማማዕ ቻነል የለን",
+
   // Per-row favorite toggle (docs/favorites-ui.js), ticket #92, part of #89.
   // Best-effort draft — see the reviewer note at the top of this file.
   addToFavoritesAriaLabel: "ናብ ፍሉያት ወስኽ",
