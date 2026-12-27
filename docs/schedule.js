@@ -13,26 +13,31 @@ export function totalDuration(videoList) {
 }
 
 // Where in a channel's own lineup a given wall-clock moment falls, given that channel's
-// fixed broadcast schedule.
+// fixed broadcast schedule. offsetMs keeps full sub-second precision; currentPosition floors
+// it to whole seconds for its own public contract, but dayViewEntries needs the exact value
+// to reconstruct unclipped entry boundaries.
 function positionAtTime(videoList, scheduleStartMs, atMs) {
   const total = totalDuration(videoList);
-  if (total === 0) return { index: -1, offset: 0 };
+  if (total === 0) return { index: -1, offsetMs: 0 };
 
+  const totalMs = total * 1000;
   const elapsedMs = atMs - scheduleStartMs;
-  let elapsed = (((elapsedMs / 1000) % total) + total) % total;
+  let elapsed = (((elapsedMs % totalMs) + totalMs) % totalMs);
 
   for (let i = 0; i < videoList.length; i++) {
-    if (elapsed < videoList[i].duration) {
-      return { index: i, offset: Math.floor(elapsed) };
+    const durationMs = videoList[i].duration * 1000;
+    if (elapsed < durationMs) {
+      return { index: i, offsetMs: elapsed };
     }
-    elapsed -= videoList[i].duration;
+    elapsed -= durationMs;
   }
-  return { index: 0, offset: 0 };
+  return { index: 0, offsetMs: 0 };
 }
 
 // Where in a channel's own lineup "now" falls, given that channel's fixed broadcast schedule.
 export function currentPosition(videoList, scheduleStartMs) {
-  return positionAtTime(videoList, scheduleStartMs, Date.now());
+  const { index, offsetMs } = positionAtTime(videoList, scheduleStartMs, Date.now());
+  return { index, offset: Math.floor(offsetMs / 1000) };
 }
 
 // A channel's full day of programming, walked forward from dayStartMs instead of "now",
@@ -43,10 +48,10 @@ export function dayViewEntries(videoList, scheduleStartMs, dayStartMs, dayEndMs)
   const total = totalDuration(videoList);
   if (total === 0) return [];
 
-  const { index, offset } = positionAtTime(videoList, scheduleStartMs, dayStartMs);
+  const { index, offsetMs } = positionAtTime(videoList, scheduleStartMs, dayStartMs);
   const entries = [];
   let currentIndex = index;
-  let startMs = dayStartMs - offset * 1000;
+  let startMs = dayStartMs - offsetMs;
 
   while (startMs < dayEndMs) {
     const video = videoList[currentIndex];

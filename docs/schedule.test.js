@@ -119,6 +119,16 @@ test("dayViewEntries: an entry from a prior cycle already in progress at dayStar
   assert.deepEqual(entries[0], { video: videos[0], startMs: -20_000, endMs: 40_000 });
 });
 
+test("dayViewEntries: preserves sub-second precision when dayStartMs isn't second-aligned with scheduleStartMs", () => {
+  const videos = [{ id: "a", duration: 60 }, { id: "b", duration: 90 }];
+  const scheduleStartMs = 0;
+  // 20.5s into video "a"'s airing — not a whole number of seconds.
+  const dayStartMs = 20_500;
+  const dayEndMs = 100_000;
+  const entries = dayViewEntries(videos, scheduleStartMs, dayStartMs, dayEndMs);
+  assert.deepEqual(entries[0], { video: videos[0], startMs: 0, endMs: 60_000 });
+});
+
 test("dayViewEntries: covers every real occurrence for a lineup that loops more than once in a day, leaving the trailing entry unclipped", () => {
   const videos = [{ id: "a", duration: 60 }, { id: "b", duration: 90 }];
   const scheduleStartMs = 0;
