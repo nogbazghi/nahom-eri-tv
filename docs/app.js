@@ -460,9 +460,7 @@ function renderLiveEventRow(event, nowMs) {
 // the same dataset.channel).
 function onFavoriteToggled(channelName) {
   renderGuide();
-  guideNav.focusWhere(
-    (row) => row.dataset.channel === channelName && !row.closest(".guide-favorites"),
-  );
+  guideNav.focusWhere((row) => isChannelListRow(row) && row.dataset.channel === channelName);
 }
 
 // Builds one guide row for a Channel — the shared markup/behavior between a
@@ -623,9 +621,9 @@ function clearChannelFilter() {
 // True for a row that's the full channel list's own copy — excludes both the
 // Favorites section's copy of a favorited channel and Live event rows
 // (neither has a plain dataset.channel sitting outside .guide-favorites) —
-// ticket #262, part of spec #248. The same distinction onFavoriteToggled()
-// already draws inline; pulled out here since the filter hand-off/recovery
-// below needs it in three places.
+// ticket #262, part of spec #248. onFavoriteToggled() drew this same
+// distinction inline before this ticket; now shared since the filter
+// hand-off/recovery below needs it too.
 function isChannelListRow(row) {
   return Boolean(row.dataset.channel) && !row.closest(".guide-favorites");
 }
@@ -641,11 +639,17 @@ function channelListRows() {
 // the same guideNav.focusWhere(...) pattern onFavoriteToggled() uses after
 // its own re-render, so focus never appears to vanish onto a row that's no
 // longer there. A no-op unless a Channel list row held focus before this
-// keystroke (e.g. focus is still in the filter input itself).
+// keystroke (e.g. focus is still in the filter input itself), or the query
+// now matches no channels at all — guideNav.focusWhere(...) falls back to
+// the globally-first row (nav.js), which could be a Live event/Favorites
+// row outside the Channel list section entirely, so that call is skipped
+// rather than risk landing focus there.
 function recoverChannelListFocus() {
   const name = focusedChannelListName;
   if (!name) return;
-  const stillVisible = channelListRows().some((row) => row.dataset.channel === name);
+  const rows = channelListRows();
+  if (rows.length === 0) return;
+  const stillVisible = rows.some((row) => row.dataset.channel === name);
   guideNav.focusWhere((row) =>
     stillVisible ? isChannelListRow(row) && row.dataset.channel === name : isChannelListRow(row)
   );
@@ -886,10 +890,16 @@ guideFilterInput.addEventListener("keydown", (event) => {
     // Hands keyboard focus off to guideNav, landing on the first visible
     // matching row in the Channel list section — ticket #262, part of spec
     // #248. Stopped from bubbling so the global ArrowDown handler further
-    // down doesn't also guideNav.move(1) on the very same keypress.
+    // down doesn't also guideNav.move(1) on the very same keypress. A no-op
+    // when nothing in the Channel list section currently matches (e.g. "No
+    // channels match") — guideNav.focusWhere(...) would otherwise fall back
+    // to the globally-first row (nav.js), which could be a Live event or
+    // Favorites row outside the Channel list section entirely.
     event.preventDefault();
     event.stopPropagation();
-    guideNav.focusWhere(isChannelListRow);
+    if (channelListRows().length > 0) {
+      guideNav.focusWhere(isChannelListRow);
+    }
   }
 });
 guideFilterClear.addEventListener("click", () => {

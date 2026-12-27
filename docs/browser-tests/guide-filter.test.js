@@ -213,6 +213,38 @@ test("typing further moves focus off a row the new query just hid, onto the firs
   }
 });
 
+test("Down-arrow does nothing, and a focused row's disappearance leaves focus alone, when the query matches no channels", async () => {
+  const page = await browser.newPage();
+  try {
+    await openGuideWithFixture(page, { favorites: ["Beta Channel"] });
+    await page.fill("#guide-filter-input", "Alpha");
+    await page.locator("#guide-filter-input").press("ArrowDown");
+    assert.equal(
+      await page.evaluate(() => document.activeElement.dataset.channel),
+      "Alpha Channel"
+    );
+
+    await page.fill("#guide-filter-input", "zzz-no-match");
+
+    assert.deepEqual(await channelListNames(page), []);
+    assert.equal(
+      await page.evaluate(() => document.activeElement && document.activeElement.closest(".guide-favorites") !== null),
+      false,
+      "focus should never land on the Favorites section's copy as a fallback for an empty Channel list section"
+    );
+
+    await page.locator("#guide-filter-input").focus();
+    await page.locator("#guide-filter-input").press("ArrowDown");
+    assert.equal(
+      await page.evaluate(() => document.activeElement.id),
+      "guide-filter-input",
+      "ArrowDown should leave focus in the input when no Channel list row is available to hand off to"
+    );
+  } finally {
+    await page.close();
+  }
+});
+
 test("the filter resets to empty when the guide closes, and stays reset on reopen", async () => {
   const page = await browser.newPage();
   try {
