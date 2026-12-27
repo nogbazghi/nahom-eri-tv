@@ -746,6 +746,80 @@ footer p + p {
   margin-top: 0.5rem;
 }
 
+/* Standard accessibility-safe visually-hidden utility — off-screen rather
+   than display:none/visibility:hidden, which some honeypot-skipping bots
+   specifically check for (docs/suggest.html's honeypot field, ticket #258). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Suggest-a-video form (docs/suggest.html, ticket #258, part of spec #255). */
+.suggest-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 480px;
+  margin-top: 1.25rem;
+}
+
+.suggest-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.suggest-field label {
+  font-size: 0.85rem;
+  color: var(--accent);
+}
+
+.suggest-field select,
+.suggest-field input,
+.suggest-field textarea {
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  color: inherit;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.5rem 0.6rem;
+}
+
+.suggest-field select:focus,
+.suggest-field input:focus,
+.suggest-field textarea:focus {
+  outline: 2px solid var(--accent);
+}
+
+.suggest-form button[type="submit"] {
+  align-self: flex-start;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: none;
+  border-radius: 4px;
+  padding: 0.5rem 1.25rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.suggest-form button[type="submit"]:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.suggest-status {
+  margin-top: 1rem;
+  font-size: 0.95rem;
+}
+
 /* About page (docs/about.html) — plain prose, no player/guide chrome. */
 main.about {
   max-width: 640px;

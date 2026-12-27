@@ -4,10 +4,13 @@
 // in docs/i18n.test.js); this file is also translate()'s English fallback
 // source when a key is missing from the active language.
 //
-// Scope: index.html's chrome text (ticket #31) plus about.html's prose
-// (ticket #32) — the page's entire content, since about.html has no
+// Scope: index.html's chrome text (ticket #31), about.html's prose (ticket
+// #32), privacy.html's prose (ticket #200), and suggest.html's form copy
+// (ticket #258) — each page's entire content, since none of them have
 // separate content/data text the way index.html's video titles/channel
-// names do.
+// names do. (suggest.html's channel picker is the one exception: its
+// options are Content text, sourced from channels.yaml via
+// data/active-channels.json, not translated here.)
 export const strings = {
   // #guide-toggle (docs/app.js openGuide()/closeGuide()) — also the
   // button's static initial text in index.html.
@@ -149,6 +152,33 @@ export const strings = {
   privacyYoutubeHeading: "YouTube's embedded player",
   privacyYoutubeParagraph:
     "Every video plays through YouTube's own embedded player, loaded directly from YouTube/Google's servers. That embedded player independently collects and processes data under YouTube's and Google's own privacy policies, separate from anything described above — Nahom Eri TV has no visibility into, or control over, what it collects.",
+
+  // about.html's new "Suggest a video" section (ticket #258, part of #255),
+  // linking out to suggest.html. Trusted, developer-authored markup (one
+  // <a>), rendered via innerHTML by i18n-ui.js, never from visitor input.
+  aboutSuggestHeading: "Suggest a video",
+  aboutSuggestParagraphHtml:
+    'Know a video that belongs on one of our channels? <a href="suggest.html">Suggest it</a> — no account needed.',
+
+  // suggest.html (ticket #258, part of spec #255). The page's entire
+  // content is in scope, same as about.html/privacy.html — except channel
+  // names in the picker, which are Content text (sourced from
+  // channels.yaml), not translated here.
+  suggestPageHeading: "Suggest a video",
+  suggestPageIntro:
+    "Know a video that belongs on one of our channels? Pick the channel and paste the YouTube link below — someone will take a look. Submissions are anonymous, and never published automatically.",
+  suggestChannelLabel: "Channel",
+  suggestChannelPlaceholder: "Choose a channel",
+  suggestChannelsLoadErrorLabel: "Unable to load channels",
+  suggestUrlLabel: "YouTube video URL",
+  suggestNoteLabel: "Note (optional)",
+  suggestSubmitLabel: "Submit",
+  // Shown for a real submission AND for every silently-opaque case a prober
+  // shouldn't be able to distinguish from one (bad origin, honeypot,
+  // rate-limited, deduped) — spec #255's Q13/Q5.
+  suggestSuccessMessage: "Thanks — we'll take a look.",
+  suggestInvalidUrlMessage: "That doesn't look like a YouTube link. Please check the URL and try again.",
+  suggestErrorMessage: "Something went wrong. Please try again later.",
 
   // privacy.html prose (ticket #226, part of spec #224) — the Viewer
   // feedback feature's own disclosure, following ADR-0027's settled design.

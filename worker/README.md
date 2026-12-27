@@ -1,37 +1,62 @@
-# Watch counter Worker
+# Nahom Eri TV Worker
 
-See [`analytics-engine-notes.md`](./analytics-engine-notes.md) for the Analytics Engine write/query
-API reference this Worker and the export scripts below are built on.
+One Cloudflare Worker, routed by pathname (`index.js`), serving two
+unrelated public endpoints:
 
-Receives an anonymous per-channel, per-platform "watch" beacon from the app
-and writes it as an event to a Workers Analytics Engine dataset. Validates
-the request's Origin, the channel identifier against the known channel list,
-and the platform against a fixed allow-list (`web`/`tv`); anything invalid is
-dropped silently with no error detail, since the only legitimate caller is
-the app itself (ticket #114/#115, part of #113; migrated off Workers KV and
-given a platform dimension by ADR-0027, ticket #232).
-
-Also accepts a second payload shape (`{event: "tv_health", failureType}`),
-the Android TV app health signal (ticket #233, part of spec #231, ADR-0027):
-an anonymous, aggregate-only count of WebView load failures and in-page JS
-errors, validated against its own small fixed allow-list
-(`KNOWN_FAILURE_TYPES`) and written to its own Analytics Engine dataset —
-isolated from viewership's own storage so a spike in error volume can never
-compete with or suppress viewership writes. Same Worker, same deployment,
-routed by the presence of `event: "tv_health"` in the POST body.
+- **Watch counter** (root path) — receives an anonymous per-channel,
+  per-platform "watch" beacon from the app and writes it as an event to a
+  Workers Analytics Engine dataset. Validates the request's Origin, the
+  channel identifier against the known channel list, and the platform
+  against a fixed allow-list (`web`/`tv`); anything invalid is dropped
+  silently with no error detail, since the only legitimate caller is the
+  app itself (ticket #114/#115, part of #113; migrated off Workers KV and
+  given a platform dimension by ADR-0027, ticket #232). Also accepts a
+  second payload shape (`{event: "tv_health", failureType}`), the Android
+  TV app health signal (ticket #233, part of spec #231, ADR-0027): an
+  anonymous, aggregate-only count of WebView load failures and in-page JS
+  errors, validated against its own small fixed allow-list
+  (`KNOWN_FAILURE_TYPES`) and written to its own Analytics Engine dataset —
+  isolated from viewership's own storage so a spike in error volume can
+  never compete with or suppress viewership writes. Routed by the presence
+  of `event: "tv_health"` in the POST body. See
+  [`analytics-engine-notes.md`](./analytics-engine-notes.md) for the
+  Analytics Engine write/query API reference this endpoint and the export
+  scripts below are built on.
+- **Suggestion endpoint** (`/suggest`) — lets an anonymous visitor suggest a
+  YouTube video for an existing channel; see below.
 
 ## Deploy
 
-1. The `analytics_engine_datasets` binding in `wrangler.toml`
-   (`VIEWERSHIP_ANALYTICS`, dataset `nahom_eri_tv_viewership`) needs no
-   separate provisioning step — the dataset is created implicitly the first
-   time a data point is written to it. Nothing to create by hand before
-   deploying.
+1. `npx wrangler kv namespace create SUGGESTIONS`, putting the returned id
+   into `wrangler.toml`. The `analytics_engine_datasets` bindings
+   (`VIEWERSHIP_ANALYTICS`/`TV_HEALTH`) need no separate provisioning step —
+   each dataset is created implicitly the first time a data point is
+   written to it.
 2. Set `vars.ALLOWED_ORIGIN` in `wrangler.toml` to the app's real origin.
-3. The TV app health signal's Analytics Engine dataset (`[[analytics_engine_datasets]]`,
-   binding `TV_HEALTH`) needs no separate provisioning step — it's created
-   implicitly on first write. No id to fill in, unlike the KV namespace above.
+3. `npx wrangler secret put GITHUB_TOKEN` — a GitHub personal access token
+   scoped only to Issues: Read and write on this repo (the narrowest scope
+   GitHub permits), used by the suggestion endpoint to open/comment on
+   issues on an anonymous visitor's behalf. Never put this in `wrangler.toml`
+   or any committed file — see [ADR-0029](../docs/adr/0029-suggestions-land-as-github-issues-via-server-held-worker-token.md)
+   for why this Worker holds it server-side instead of following the
+   Curation review dashboard's client-side-PAT pattern.
 4. `npx wrangler deploy` from this directory.
+
+## Suggestion endpoint (`/suggest`)
+
+Accepts `POST { channelKey, videoUrl, note, honeypot }`. Enforces the same
+Origin check as the watch counter, rejects a filled honeypot field, applies
+a per-IP rate limit and a 30-day dedup window on the extracted video id
+(both via the `SUGGESTIONS` KV namespace), then opens a GitHub issue
+labeled `needs-triage` + `public-submission`. See `GLOSSARY.md`'s
+**Suggestion** entry and ticket #257/spec #255 for the full design — in
+particular, every outcome except a malformed (non-YouTube) URL or a
+genuine backend failure returns the identical generic success response, so
+a prober can't distinguish a rejected request from a real submission.
+
+A genuine GitHub API failure reports to the standing "Suggestion endpoint
+health" issue (same pattern as `curation/health_issue.py`, reimplemented
+here in JS since the Worker can't shell out to `gh`).
 
 ## Regenerating the known-channel list
 
@@ -49,6 +74,11 @@ and commit the result.
 ## Tests
 
     node --test worker/*.test.js
+
+No local test mocks the real GitHub REST API network call — every test
+passing a `fetchImpl` (directly, or via `env.fetchImpl`) to avoid any real
+network access; the Worker's default export falls back to the global
+`fetch` only when `env.fetchImpl` is absent (i.e. in production).
 
 ## Weekly export's Cloudflare API access
 

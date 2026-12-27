@@ -8,10 +8,13 @@
 // file, a human reviews the actual copy before merge). Please review for
 // accuracy and tone before this ships.
 //
-// Scope: index.html's chrome text (ticket #31) plus about.html's prose
-// (ticket #32) — the page's entire content, since about.html has no
+// Scope: index.html's chrome text (ticket #31), about.html's prose (ticket
+// #32), privacy.html's prose (ticket #200), and suggest.html's form copy
+// (ticket #258) — each page's entire content, since none of them have
 // separate content/data text the way index.html's video titles/channel
-// names do.
+// names do. (suggest.html's channel picker is the one exception: its
+// options are Content text, sourced from channels.yaml via
+// data/active-channels.json, not translated here.)
 export const strings = {
   // #guide-toggle (docs/app.js openGuide()/closeGuide()) — also the
   // button's static initial text in index.html.
@@ -137,6 +140,27 @@ export const strings = {
   privacyYoutubeHeading: "ናይ YouTube ዝተጠቕለለ ፕሌየር",
   privacyYoutubeParagraph:
     "ነፍሲ ወከፍ ቪድዮ ብናይ YouTube ገዛእ ርእሱ ዝተጠቕለለ ፕሌየር እዩ ዝጻወት፡ ብቐጥታ ካብ ሰርቨራት YouTube/Google ዝጽዓን። እቲ ዝተጠቕለለ ፕሌየር፡ ካብቲ ኣብ ላዕሊ ተገሊጹ ዘሎ ፍሉይ ኮይኑ፡ ብገዛእ ርእሱ ብመሰረት ፖሊሲታት ግላዊነት YouTube ከምኡውን Google ሓበሬታ ይእክብን ይሰርሕን — Nahom Eri TV እንታይ ከም ዝእክብ ዝርእዮ ወይ ዝቆጻጸሮ ነገር የብሉን።",
+
+  // about.html's "Suggest a video" section (ticket #258, part of #255).
+  // Best-effort draft — see the reviewer note at the top of this file.
+  aboutSuggestHeading: "ቪድዮ ሓብር",
+  aboutSuggestParagraphHtml:
+    'ኣብ ሓደ ካብቶም ቻነላትና ዝግባእ ቪድዮ ትፈልጥ ዲኻ? <a href="suggest.html">ሓብሮ</a> — ሕሳብ ኣየድልን።',
+
+  // suggest.html (ticket #258, part of spec #255). Best-effort draft — see
+  // the reviewer note at the top of this file; please review before merge.
+  suggestPageHeading: "ቪድዮ ሓብር",
+  suggestPageIntro:
+    "ኣብ ሓደ ካብቶም ቻነላትና ዝግባእ ቪድዮ ትፈልጥ ዲኻ? ነቲ ቻነል ምረጽ እሞ ነቲ ናይ YouTube መላግቦ ኣብ ታሕቲ ለጥፎ — ሓደ ሰብ ክርእዮ እዩ። ምሕባር ስም-ኣልቦ እዩ፡ ከምኡውን ብኣውቶማቲክ ኣይሕተምን እዩ።",
+  suggestChannelLabel: "ቻነል",
+  suggestChannelPlaceholder: "ቻነል ምረጽ",
+  suggestChannelsLoadErrorLabel: "ቻነላት ምጽዓን ኣይተኻእለን",
+  suggestUrlLabel: "ናይ YouTube ቪድዮ መላግቦ",
+  suggestNoteLabel: "መብርሂ (ኣማራጺ)",
+  suggestSubmitLabel: "ልኣኽ",
+  suggestSuccessMessage: "ነመስግን — ክንርእዮ ኢና።",
+  suggestInvalidUrlMessage: "እዚ ናይ YouTube መላግቦ ኣይመስልን። ብኽብረትካ መላግቦ ረጋግጽ እሞ ደጊምካ ፈትን።",
+  suggestErrorMessage: "ገለ ጌጋ ተፈጢሩ። በጃኻ ደሓር ደጊምካ ፈትን።",
 
   // privacy.html prose (ticket #226, part of spec #224). Best-effort draft —
   // see the reviewer note at the top of this file; please review before

@@ -449,6 +449,57 @@ kebire:
     assert pipeline.load_channel_display_names(config_path) == ["Fenkil", "Kebire"]
 
 
+def test_load_active_channels_excludes_a_display_name_whose_only_entry_is_inactive(tmp_path):
+    config_path = tmp_path / "channels.yaml"
+    config_path.write_text(
+        """
+weddings:
+  type: search
+  display_name: Weddings
+  active: true
+dormant_music:
+  type: search
+  display_name: "Music · Dormant"
+  active: false
+"""
+    )
+    assert pipeline.load_active_channels(config_path) == ["Weddings"]
+
+
+def test_load_active_channels_keeps_a_display_name_if_any_of_its_sources_is_active(tmp_path):
+    # Fenkil/fenkil_diaspora-style dual-source Channel: one source going
+    # inactive shouldn't hide the Channel entirely while another source
+    # still feeds it (ticket #256's scoping note on "active" being per
+    # entry, aggregated by display_name — same Channel-vs-source
+    # distinction GLOSSARY.md's "Curation source" entry already draws).
+    config_path = tmp_path / "channels.yaml"
+    config_path.write_text(
+        """
+fenkil:
+  type: channel
+  display_name: Fenkil
+  active: true
+fenkil_diaspora:
+  type: search
+  display_name: Fenkil
+  active: false
+"""
+    )
+    assert pipeline.load_active_channels(config_path) == ["Fenkil"]
+
+
+def test_load_active_channels_treats_a_missing_active_field_as_active(tmp_path):
+    config_path = tmp_path / "channels.yaml"
+    config_path.write_text(
+        """
+weddings:
+  type: search
+  display_name: Weddings
+"""
+    )
+    assert pipeline.load_active_channels(config_path) == ["Weddings"]
+
+
 def test_matches_text_filter_in_title():
     assert pipeline.matches_text_filter("A trip across #Eritrea", "", "#eritrea") is True
 

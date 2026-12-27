@@ -2,40 +2,15 @@
 // just the stale-cache cause ticket #164/#171 diagnosed — otherwise leaves
 // #player blank forever with no indication anything is wrong. This file
 // reuses youtube-player-ready-race.test.js's fake-iframe_api-script
-// interception technique (same DOCS_DIR/startDocsServer/trackPageErrors
-// helpers, duplicated here rather than factored out — every existing
-// browser-tests file does the same, there's no shared test-helpers module
-// to reuse), but configures the fake script to *never* invoke
-// window.onYouTubeIframeAPIReady at all, so constructPlayer() is never
-// called and onReady never fires — the stall this ticket is actually about.
+// interception technique (same trackPageErrors helper, duplicated here —
+// see that file's own comment), but configures the fake script to *never*
+// invoke window.onYouTubeIframeAPIReady at all, so constructPlayer() is
+// never called and onReady never fires — the stall this ticket is
+// actually about.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-import { fileURLToPath } from "node:url";
-import path from "node:path";
-import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
-
-const DOCS_DIR = path.resolve(fileURLToPath(import.meta.url), "../..");
-
-const CONTENT_TYPES = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json" };
-
-function startDocsServer() {
-  return new Promise((resolve) => {
-    const server = createServer(async (req, res) => {
-      const filePath = path.join(DOCS_DIR, decodeURIComponent(new URL(req.url, "http://x").pathname));
-      try {
-        const body = await readFile(filePath);
-        res.writeHead(200, { "Content-Type": CONTENT_TYPES[path.extname(filePath)] || "application/octet-stream" });
-        res.end(body);
-      } catch {
-        res.writeHead(404);
-        res.end();
-      }
-    });
-    server.listen(0, "127.0.0.1", () => resolve(server));
-  });
-}
+import { startDocsServer } from "./test-server.js";
 
 const PLAYER_STATE = { ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, UNSTARTED: -1, CUED: 5 };
 
