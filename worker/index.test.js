@@ -24,7 +24,6 @@ test("router: /suggest is handled by the suggestion endpoint, not the watch coun
     GITHUB_REPO: "nogbazghi/nahom-eri-tv",
     GITHUB_TOKEN: "fake-token",
     SUGGESTIONS: fakeKv(),
-    WATCH_COUNTS: fakeKv(),
     fetchImpl: async () => new Response(JSON.stringify({ number: 1 }), { status: 201 }),
   };
   const request = new Request("https://worker.example/suggest", {
@@ -38,19 +37,19 @@ test("router: /suggest is handled by the suggestion endpoint, not the watch coun
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(body.status, "received");
-  assert.deepEqual(env.WATCH_COUNTS.store, {});
 });
 
 test("router: any other path (the existing watch beacon's root URL) is handled by the watch counter", async () => {
-  const env = { ALLOWED_ORIGIN, WATCH_COUNTS: fakeKv() };
+  const analytics = { writeDataPoint(point) { this.recorded.push(point); }, recorded: [] };
+  const env = { ALLOWED_ORIGIN, VIEWERSHIP_ANALYTICS: analytics };
   const request = new Request("https://worker.example/", {
     method: "POST",
     headers: { Origin: ALLOWED_ORIGIN },
-    body: JSON.stringify({ channel: "Weddings" }),
+    body: JSON.stringify({ channel: "Weddings", platform: "web" }),
   });
 
   const response = await worker.fetch(request, env);
 
   assert.equal(response.status, 204);
-  assert.notDeepEqual(env.WATCH_COUNTS.store, {});
+  assert.equal(analytics.recorded.length, 1);
 });
