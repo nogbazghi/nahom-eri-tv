@@ -643,6 +643,17 @@ function clearChannelFilter() {
   renderGuide();
 }
 
+// renderDayViewEntries()'s own args, derived fresh from `channelName` — shared
+// by openDayView() and refreshChromeLanguage()'s re-render on a language
+// toggle, so the two can't drift apart on how those args are built.
+function dayViewRenderArgs(channelName) {
+  return {
+    videos: videosForChannel(channelName),
+    scheduleStartMs: new Date(schedules[channelName].scheduleStart).getTime(),
+    nowMs: Date.now(),
+  };
+}
+
 // Opens the Day view panel for `channelName`'s row, over the guide/player —
 // ticket #266, part of spec #264. Builds its entry list fresh every time
 // (dayViewEntries()'s cyclic-lineup math is cheap, same reasoning renderGuide()
@@ -650,12 +661,7 @@ function clearChannelFilter() {
 function openDayView(row, channelName) {
   dayViewReturnFocusRow = row;
   dayViewChannelNameEl.textContent = channelName;
-  const scheduleStartMs = new Date(schedules[channelName].scheduleStart).getTime();
-  const nowEl = renderDayViewEntries(dayViewListEl, {
-    videos: videosForChannel(channelName),
-    scheduleStartMs,
-    nowMs: Date.now(),
-  });
+  const nowEl = renderDayViewEntries(dayViewListEl, dayViewRenderArgs(channelName));
   dayViewOpen = true;
   dayViewPanel.hidden = false;
   if (nowEl) nowEl.scrollIntoView({ block: "center" });
@@ -922,12 +928,7 @@ function refreshChromeLanguage() {
   // dayViewReturnFocusRow's own comment above.
   if (guideOpen && !dayViewOpen) renderGuide();
   if (dayViewOpen) {
-    const channelName = dayViewReturnFocusRow.dataset.channel;
-    renderDayViewEntries(dayViewListEl, {
-      videos: videosForChannel(channelName),
-      scheduleStartMs: new Date(schedules[channelName].scheduleStart).getTime(),
-      nowMs: Date.now(),
-    });
+    renderDayViewEntries(dayViewListEl, dayViewRenderArgs(dayViewReturnFocusRow.dataset.channel));
   }
   if (lineupEmpty) showEmptyState();
   if (playerStalled) renderPlayerStallFallback();
@@ -1029,18 +1030,23 @@ document.addEventListener("keydown", (event) => {
     return;
   }
 
+  // The Channel row owning the currently-focused Day view control, or null
+  // if focus isn't on one — the one thing every branch below needs to check
+  // before deciding whether a key belongs to the row-level guideNav or to
+  // this per-item micro-region (ticket #266, part of spec #264, ADR-0031).
+  const dayViewControlRow = document.activeElement?.classList.contains("day-view-toggle")
+    ? document.activeElement.closest(".guide-row")
+    : null;
+
   // "Back" (Escape/Backspace — see the dayViewOpen case above) on a row's Day
   // view control, before it's even opened the panel, returns focus to the
   // row — same outcome as ArrowLeft below, per ticket #266's "ArrowLeft/Back
   // returns to the row" acceptance criterion — rather than falling through
   // to the next check and closing the whole guide.
-  if (guideOpen && (key === "Escape" || key === "Backspace")) {
-    const focused = document.activeElement;
-    if (focused && focused.classList.contains("day-view-toggle")) {
-      event.preventDefault();
-      focused.closest(".guide-row").focus();
-      return;
-    }
+  if (guideOpen && dayViewControlRow && (key === "Escape" || key === "Backspace")) {
+    event.preventDefault();
+    dayViewControlRow.focus();
+    return;
   }
 
   if (key === "Escape") {
@@ -1061,6 +1067,17 @@ document.addEventListener("keydown", (event) => {
   if (ANY_ARROW.has(key) && !guideOpen) {
     event.preventDefault(); // don't also scroll the page
     openGuide();
+    return;
+  }
+
+  // Up/Down while a Day view control holds focus returns to its row rather
+  // than handing the key straight to guideNav.move() — guideNav tracks focus
+  // by row index, oblivious to the control sitting beside it, so leaving this
+  // unguarded would silently jump focus to a neighboring *row* without ever
+  // landing back on the row the control belongs to.
+  if (guideOpen && dayViewControlRow && key in VERTICAL_ARROWS) {
+    event.preventDefault();
+    dayViewControlRow.focus();
     return;
   }
 
@@ -1090,12 +1107,9 @@ document.addEventListener("keydown", (event) => {
     return;
   }
 
-  if (guideOpen && key === "ArrowLeft") {
-    const focused = document.activeElement;
-    if (focused && focused.classList.contains("day-view-toggle")) {
-      event.preventDefault();
-      focused.closest(".guide-row").focus();
-    }
+  if (guideOpen && key === "ArrowLeft" && dayViewControlRow) {
+    event.preventDefault();
+    dayViewControlRow.focus();
   }
 });
 

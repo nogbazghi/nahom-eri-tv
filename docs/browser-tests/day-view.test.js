@@ -172,6 +172,25 @@ test("ArrowRight from a focused Channel row moves focus to its Day view control;
   }
 });
 
+test("ArrowDown on a focused Day view control returns focus to its own row, rather than jumping past it to the next row", async () => {
+  const page = await browser.newPage();
+  try {
+    await openGuideWithFixture(page);
+
+    await rowLocator(page, "Alpha Channel").focus();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowDown");
+
+    assert.equal(
+      await page.evaluate(() => document.activeElement.dataset.channel),
+      "Alpha Channel",
+      "ArrowDown from the control should land back on its own row, not guideNav's next row"
+    );
+  } finally {
+    await page.close();
+  }
+});
+
 test("Backspace ('Back') on a focused Day view control returns focus to the row without opening the panel", async () => {
   const page = await browser.newPage();
   try {
