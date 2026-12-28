@@ -1,0 +1,17 @@
+---
+status: accepted
+---
+
+# Day view control is reached via a per-item horizontal micro-region, not a retrofit of existing nav
+
+**Context:** The Day view control (`GLOSSARY.md`) needs to be reachable by mouse/touch (a real tappable button) and by keyboard/D-pad on every in-scope platform (phone/web, Tizen/webOS/Fire TV sharing `app.js`'s row-based guide; Android TV's tile grid separately), without colliding with each platform's existing per-row/per-tile actions: the row's own tune-to-live click/Enter/Space handling, the Favorite toggle (tap/click-only on phone/web, long-press on Android TV — ADR-0026), and Android TV's own short-press-to-open-Player action. `nav.js`'s `createListNav`/`createGridNav` (ADR-0001) each manage exactly one flat, one-dimensional list of focusable items — Up/Down (or, for the grid, all four directions moving by item/row) through that one list, with no concept of a second, per-item target.
+
+**Decision:** Add a new per-item horizontal micro-region, composed at the `app.js`/`tv-home.js` level as plain `.focus()` calls, not a `nav.js` primitive: ArrowRight from a focused Channel row/tile moves focus to that row/tile's Day view control; ArrowLeft (or Back) moves focus back to the row/tile. This is the same "compose two regions outside the shared module" pattern ADR-0024 set for Android TV's Home-screen language toggle, generalized from "a second *region*" to "a second target reachable *from* an item in the first region." The Favorite toggle is deliberately not retrofitted into this same mechanism — it keeps its existing tap/click-only (phone/web) or long-press-only (Android TV) reachability, a separate future decision if ever wanted (spec #264's "Out of Scope"). `app.js`'s previous "ArrowLeft/ArrowRight do nothing once the guide is open" comment and behavior is replaced by this new handling — see `GLOSSARY.md`'s "Day view control" entry and the corrected comment in `app.js`'s keydown handler.
+
+**Considered Options:**
+- *Add the Day view control as an extra item in `createListNav`/`createGridNav`'s own flat item list*: rejected — it isn't a sibling of the Channel rows/tiles in the same list; it's a target reachable *from* one specific row/tile, with a different activation gesture (ArrowRight/ArrowLeft, not Up/Down or wraparound column math). Folding it in would mean teaching the shared module a second axis/target concept neither `nav.js` consumer needs anywhere else.
+- *Retrofit the Favorite toggle onto the same micro-region, so ArrowRight cycles through both controls*: rejected — out of scope per spec #264, and it would change existing, already-shipped Favorite toggle behavior (tap/click-only) as a side effect of this feature, rather than leaving it untouched.
+
+**Consequences:**
+- `nav.js` stays untouched — no new "region" or "micro-region" concept added to its contract, same conclusion ADR-0024 reached for the Home-screen toggle. Any future per-item secondary action repeats this same "compose at the call-site, with a boundary check" pattern rather than `nav.js` growing a first-class primitive for it — worth revisiting if a third such target shows up.
+- Row-based guide (`app.js`) and Android TV's tile grid (`tv-home.js`) each implement their own ArrowRight-in/ArrowLeft-out handling independently, rather than sharing one implementation — acceptable duplication of a small amount of focus-composition glue, the same boundary `nav.js`'s two independent nav instances already draw between the two UIs.

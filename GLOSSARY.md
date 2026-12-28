@@ -64,6 +64,14 @@ _Avoid_: Live channel (a Live event has no `channels.yaml` entry and no cyclic l
 The temporary guide entry for a Live event — added by a reviewed PR naming a source video and scheduled start time, visible some lead time before that start, and removed automatically a fixed window afterward. Unlike a Channel row, it points directly at one real live stream rather than computing a position in a cyclic lineup.
 _Avoid_: Channel row (when specifically distinguishing the two)
 
+**Day view**:
+A read-only listing of everything scheduled on one Channel for the current local calendar day (midnight to midnight), opened from that Channel row's Day view control. Computed by `dayViewEntries()` (`schedule.js`) — the same cyclic lineup math `currentPosition`/`channelNowState` use, just walked forward from local midnight instead of from "now" — so a short lineup's repeats appear at their real times, and the first/last entries carry their true, unclipped start/end even when they cross the day boundary. Not offered for a Live event row (spec #264) — a Live event has a single scheduled start, not a cyclic lineup to walk a day across. See [ADR-0030](./docs/adr/0030-day-view-is-a-per-channel-list-not-a-multi-channel-grid.md).
+_Avoid_: EPG, schedule grid (this app deliberately isn't a multi-channel time-axis grid — see ADR-0030)
+
+**Day view control**:
+The per-Channel-row control that opens that channel's Day view — a tappable button distinct from the row's own tune-to-live click/Enter/Space handling, reachable by keyboard/D-pad as a per-item horizontal micro-region (ArrowRight from the focused row moves in; ArrowLeft/Back moves back out). The Favorite toggle is deliberately not retrofitted into this same mechanism — it stays tap/click-only. See [ADR-0031](./docs/adr/0031-day-view-control-is-reached-via-a-per-item-horizontal-micro-region.md).
+_Avoid_: Favorite toggle (a different per-row control, with different reachability — see above)
+
 **Cast**:
 A viewer sending the channel to a Chromecast or Android TV device running Nahom Eri TV's own registered receiver app, after which the TV's remote drives channel switching directly. Only available where the Cast SDK exists (Chrome/Android); the Cast button stays hidden everywhere else, including Safari.
 _Avoid_: Casting (ambiguous with AirPlay), Chromecast (names one brand of receiving device, not the viewer action)

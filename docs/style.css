@@ -629,9 +629,10 @@ main {
 
 .guide-row {
   display: grid;
-  /* 180px, not 150px — widened to make room for .favorite-toggle without
-     squeezing .guide-chan .name into premature ellipsis truncation. */
-  grid-template-columns: 180px 1fr;
+  /* 210px, not 150px — widened to make room for .favorite-toggle and the
+     Day view control (ticket #266) without squeezing .guide-chan .name
+     into premature ellipsis truncation. */
+  grid-template-columns: 210px 1fr;
   border-bottom: 1px solid var(--border);
   cursor: pointer;
   min-height: 48px; /* touch-target minimum (~44-48px), not just text line height */
@@ -774,6 +775,116 @@ main {
 
 .guide-cell.now .start {
   color: var(--accent);
+}
+
+/* Per-row Day view control (docs/day-view-ui.js), ticket #266, part of
+   spec #264 — sits in .guide-chan alongside .favorite-toggle, same pushed-
+   right placement, reached by mouse/touch/keyboard (ArrowRight in from the
+   row, ArrowLeft back out — see app.js's keydown handler). */
+.day-view-toggle {
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  padding: 0.3rem;
+  font-size: 1rem;
+  line-height: 1;
+  color: var(--muted-dim);
+  cursor: pointer;
+}
+
+.day-view-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Day view panel (docs/app.js openDayView()/closeDayView()), ticket #266 —
+   a full takeover of #screen, same z-index/positioning approach as
+   .player-stall-fallback above, layered above both the player and the
+   guide panel since either could be showing underneath when it opens. */
+.day-view-panel {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+/* Same `[hidden]`-vs-author-styles conflict noted elsewhere in this file
+   (see .player-stall-fallback[hidden] above, and ADR-0011/
+   find-hidden-toggles.test.js, which discovers and checks this
+   automatically): .day-view-panel's own `display: flex` would otherwise
+   outrank the UA stylesheet's `[hidden] { display: none }`. */
+.day-view-panel[hidden] {
+  display: none;
+}
+
+.day-view-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.8rem 0.9rem;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.day-view-channel-name {
+  font-weight: 600;
+  font-size: 1rem;
+}
+
+#day-view-close {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+#day-view-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.day-view-list {
+  overflow-y: auto;
+  flex: 1;
+}
+
+.day-view-entry {
+  display: flex;
+  align-items: baseline;
+  gap: 0.7rem;
+  padding: 0.7rem 0.9rem;
+  border-bottom: 1px dashed var(--border);
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.day-view-entry .start {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--muted-dim);
+  flex-shrink: 0;
+}
+
+.day-view-entry.now {
+  background: var(--surface-2);
+  color: var(--fg);
+}
+
+.day-view-entry.now .start {
+  color: var(--accent);
+}
+
+.day-view-empty {
+  padding: 1.5rem 0.9rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-align: center;
 }
 
 footer {

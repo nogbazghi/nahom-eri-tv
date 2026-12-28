@@ -43,6 +43,12 @@ export const strings = {
   // of this file.
   favoritedStateAriaLabel: "ፍሉይ",
 
+  // Per-row Day view control and panel (ticket #266, part of spec #264).
+  // Best-effort draft — see the reviewer note at the top of this file;
+  // please review before merge.
+  openDayViewAriaLabel: "መደብ መዓልቲ ክፈት",
+  closeDayViewAriaLabel: "መደብ መዓልቲ ዕጸው",
+
   // Favorites section heading (docs/app.js buildFavoritesSection()), ticket
   // #93, part of #89. Best-effort draft — see the reviewer note at the top
   // of this file.
