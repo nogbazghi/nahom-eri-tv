@@ -209,4 +209,10 @@ export const strings = {
   voiceNoteMicDeniedMessage: "ርእይቶ ምሃብ ናይ ማይክሮፎን ፍቓድ የድልዮ። በጃኹም ኣብ ናይ መሳርሕኹም ቅጥታት ፍቐዱ።",
   voiceNoteSuccessMessage: "የቐንየልና — ርእይቶኹም ተላኢኹ።",
   voiceNoteErrorMessage: "ርእይቶኹም ምልኣኽ ኣይተኻእለን። በጃኹም ደጊምኩም ፈትኑ።",
+
+  // Android TV Home screen's Day view control (docs/tv-home.js, ticket
+  // #267). Best-effort draft — see the reviewer note at the top of this
+  // file; please review before merge.
+  dayViewControlAriaLabel: "መደብ መዓልቲ",
+  dayViewCloseAriaLabel: "መደብ መዓልቲ ዕጸው",
 };

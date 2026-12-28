@@ -60,6 +60,26 @@
     <div id="tv-voice-note-status" class="tv-voice-note-status" role="status" aria-live="polite" hidden></div>
     <div id="tv-home-grid"></div>
     <div id="tv-home-message" class="schedule-message" role="status" hidden></div>
+
+    <!-- Ticket #267 (part of spec #264): Day view overlay — a read-only,
+         per-channel listing of docs/schedule.js's dayViewEntries() output
+         for today, opened from a Channel tile's own Day view control
+         (reached via ArrowRight from the tile; see tv-home.js). Always
+         present in the DOM, toggled via `hidden` (same convention as
+         #player-stall-fallback/#schedule-message above), with exactly one
+         focusable element (the close button) while open — the entries
+         themselves are read-only, see spec #264's own "no per-entry tap
+         action" decision. -->
+    <div id="tv-dayview-overlay" class="tv-dayview-overlay" hidden>
+      <div class="tv-dayview-panel" role="dialog" aria-modal="true" aria-labelledby="tv-dayview-heading">
+        <div class="tv-dayview-header">
+          <h2 id="tv-dayview-heading"></h2>
+          <button id="tv-dayview-close" type="button" class="tv-dayview-close"></button>
+        </div>
+        <ul id="tv-dayview-list" class="tv-dayview-list" hidden></ul>
+        <p id="tv-dayview-empty" class="tv-dayview-empty" role="status" hidden></p>
+      </div>
+    </div>
   </div>
 
   <div id="tv-player-screen" hidden>

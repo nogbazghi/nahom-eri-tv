@@ -69,8 +69,17 @@ test("continuous D-pad browsing never bootstraps the real preview embed mid-walk
   try {
     await gotoEntryPage(page);
 
+    // Alternating ArrowDown/ArrowUp, not repeated ArrowRight — ticket #267
+    // repurposed ArrowRight from a focused tile into reaching that tile's
+    // own Day view control, so it no longer walks across different tiles
+    // the way it used to (and the grid starts already focused on tile 0
+    // anyway, renderHome()'s own initial focusWhere()). Alternating
+    // directions (rather than one-way ArrowDown, which would clamp at the
+    // last row and leave focus parked on one tile long enough to trip the
+    // very debounce this test guards) still moves across a genuinely
+    // different tile on every single press.
     for (let i = 0; i < 6; i++) {
-      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press(i % 2 === 0 ? "ArrowDown" : "ArrowUp");
       await page.waitForTimeout(CONTINUOUS_BROWSE_PACE_MS);
       const previewCount = await page.evaluate(
         () => document.querySelectorAll(".tv-tile-preview").length,
@@ -91,7 +100,9 @@ test("a genuine pause (no further input) still starts the preview embed", async 
   try {
     await gotoEntryPage(page);
 
-    await page.keyboard.press("ArrowRight");
+    // Already focused on load (renderHome()'s own initial focusWhere()),
+    // which itself fires the "focus" event the preview's debounce timer
+    // listens for — no keypress needed to establish it.
     await page.waitForSelector(".tv-tile-preview", { timeout: 2000 });
   } finally {
     await page.close();

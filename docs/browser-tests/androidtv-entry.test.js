@@ -228,23 +228,30 @@ test(`${ENTRY_PAGE} moves focus through the 2D tile grid with the D-pad-equivale
   try {
     await gotoEntryPage(page);
 
-    // No tile has roving focus until the grid is first touched — same
-    // "first press establishes a starting point" contract as createListNav.
-    await page.keyboard.press("ArrowRight");
-    const afterRight = await focusedChannel(page);
-    assert.notEqual(afterRight, null, "expected ArrowRight to focus a tile");
+    // renderHome()'s own initial focusWhere() already lands D-pad focus on
+    // the grid's first tile the moment the page loads (ticket #190) — no
+    // keypress needed to establish it. ArrowRight from a tile no longer
+    // moves within the grid at all (ticket #267 repurposes it to reach the
+    // tile's own Day view control instead — see androidtv-dayview.test.js),
+    // so this test covers Up/Down/Left, and the new ArrowRight-in path is
+    // covered there.
+    const initial = await focusedChannel(page);
+    assert.notEqual(initial, null, "test setup invalid: expected a tile already focused on load");
 
     await page.keyboard.press("ArrowDown");
     const afterDown = await focusedChannel(page);
-    assert.notEqual(afterDown, afterRight, "expected ArrowDown to move focus to a different tile");
+    assert.notEqual(afterDown, initial, "expected ArrowDown to move focus to a different tile");
 
     await page.keyboard.press("ArrowUp");
     const afterUp = await focusedChannel(page);
-    assert.equal(afterUp, afterRight, "expected ArrowUp to undo the preceding ArrowDown");
+    assert.equal(afterUp, initial, "expected ArrowUp to undo the preceding ArrowDown");
 
+    // Already in column 0 (the left edge) — ArrowLeft clamps there rather
+    // than moving (nav.js's own existing boundary behavior, unrelated to
+    // ticket #267), so this is a no-op, not a move.
     await page.keyboard.press("ArrowLeft");
     const afterLeft = await focusedChannel(page);
-    assert.notEqual(afterLeft, afterUp, "expected ArrowLeft to move focus away from where ArrowRight landed");
+    assert.equal(afterLeft, afterUp, "expected ArrowLeft at the grid's left edge to stay on the same tile");
   } finally {
     await page.close();
   }
@@ -257,13 +264,17 @@ test(`${ENTRY_PAGE} moves focus through the 2D tile grid with the D-pad-equivale
 // 4K TV, not just this headless browser's default size) is exactly where
 // that miscount would have put Up/Down one tile off from the column
 // directly above/below. Checked geometrically (bounding boxes), not by
-// re-deriving the column-count formula here too.
-test(`${ENTRY_PAGE} ArrowDown/ArrowRight land on the tile directly below/right, even at a wide TV viewport`, async () => {
+// re-deriving the column-count formula here too. (Originally also checked
+// ArrowRight's horizontal reach, but moveHorizontal doesn't depend on
+// getColumnCount() at all, and ticket #267 repurposed ArrowRight from a
+// tile into reaching its Day view control anyway — see
+// androidtv-dayview.test.js for that coverage instead.)
+test(`${ENTRY_PAGE} ArrowDown lands on the tile directly below, even at a wide TV viewport`, async () => {
   const page = await browser.newPage({ viewport: { width: 3840, height: 2160 } });
   try {
     await gotoEntryPage(page);
 
-    await page.keyboard.press("ArrowRight"); // establish initial focus
+    // Already focused on load — see the previous test's own comment.
     const startBox = await page.evaluate(() => document.activeElement.getBoundingClientRect().toJSON());
 
     await page.keyboard.press("ArrowDown");
@@ -273,11 +284,6 @@ test(`${ENTRY_PAGE} ArrowDown/ArrowRight land on the tile directly below/right, 
       `expected ArrowDown to land directly below the same column (left ${startBox.left} vs ${downBox.left})`,
     );
     assert.ok(downBox.top > startBox.top, "expected ArrowDown to move to a lower row");
-
-    await page.keyboard.press("ArrowRight");
-    const rightBox = await page.evaluate(() => document.activeElement.getBoundingClientRect().toJSON());
-    assert.ok(Math.abs(rightBox.top - downBox.top) < 2, "expected ArrowRight to stay in the same row");
-    assert.ok(rightBox.left > downBox.left, "expected ArrowRight to move further right");
   } finally {
     await page.close();
   }
@@ -288,7 +294,9 @@ test(`${ENTRY_PAGE} shows a muted preview clip on focus, replacing the thumbnail
   try {
     await gotoEntryPage(page);
 
-    await page.keyboard.press("ArrowRight"); // focus the first tile
+    // Already focused on load (renderHome()'s own initial focusWhere()),
+    // which itself fires the "focus" event wirePreview() listens for — no
+    // keypress needed to establish it.
     const channel = await focusedChannel(page);
     assert.notEqual(channel, null, "test setup invalid: expected a tile to be focused");
 
@@ -304,7 +312,10 @@ test(`${ENTRY_PAGE} shows a muted preview clip on focus, replacing the thumbnail
     // every preview at 0:00 regardless of the real broadcast position.
     assert.match(previewSrc, /[?&]start=\d+/, "expected the preview clip to seek to the real broadcast offset");
 
-    await page.keyboard.press("ArrowRight"); // move focus away
+    // Moves focus away from the tile (into its own Day view control,
+    // ticket #267 — any destination blurs the tile the same way) rather
+    // than to a sibling tile the way this used to.
+    await page.keyboard.press("ArrowRight");
     await page.waitForFunction(
       (selector) => document.querySelector(`${selector} iframe.tv-tile-preview`) === null,
       tileSelector,
@@ -323,7 +334,7 @@ test(`${ENTRY_PAGE} long-press on a tile toggles its favorited state instead of 
   try {
     await gotoEntryPage(page);
 
-    await page.keyboard.press("ArrowRight"); // focus the first tile
+    // Already focused on load (renderHome()'s own initial focusWhere()).
     const channel = await focusedChannel(page);
     assert.notEqual(channel, null, "test setup invalid: expected a tile to be focused");
     const tileSelector = `.tv-tile[data-channel="${channel}"]`;
@@ -359,7 +370,7 @@ test(`${ENTRY_PAGE} holding a long-press well past the threshold toggles the fav
   try {
     await gotoEntryPage(page);
 
-    await page.keyboard.press("ArrowRight");
+    // Already focused on load (renderHome()'s own initial focusWhere()).
     const channel = await focusedChannel(page);
     assert.notEqual(channel, null, "test setup invalid: expected a tile to be focused");
     const tileSelector = `.tv-tile[data-channel="${channel}"]`;
@@ -394,7 +405,7 @@ test(`${ENTRY_PAGE} a long-press adds the tile to the Favorites section and keep
     );
     assert.ok(!headingsBefore.includes("Favorites"), "test setup invalid: expected no Favorites section yet");
 
-    await page.keyboard.press("ArrowRight");
+    // Already focused on load (renderHome()'s own initial focusWhere()).
     const channel = await focusedChannel(page);
     assert.notEqual(channel, null, "test setup invalid: expected a tile to be focused");
 
@@ -517,7 +528,7 @@ test(`${ENTRY_PAGE} opens the Player screen tuned to the selected channel, and E
     const errors = trackPageErrors(page);
     await gotoEntryPage(page);
 
-    await page.keyboard.press("ArrowRight");
+    // Already focused on load (renderHome()'s own initial focusWhere()).
     const channel = await focusedChannel(page);
     assert.notEqual(channel, null, "test setup invalid: expected a tile to be focused");
 
@@ -627,7 +638,8 @@ test(`${ENTRY_PAGE} ArrowUp from the top tile row reaches the language switch; A
   try {
     await gotoEntryPage(page);
 
-    await page.keyboard.press("ArrowRight"); // establish focus on a top-row tile
+    // Already focused on a top-row tile on load (renderHome()'s own
+    // initial focusWhere()).
     const topRowChannel = await focusedChannel(page);
     assert.notEqual(topRowChannel, null, "test setup invalid: expected a tile to be focused");
 
@@ -665,8 +677,9 @@ test(`${ENTRY_PAGE} ArrowUp from the language switch reaches the Voice note cont
   try {
     await gotoEntryPage(page);
 
-    await page.keyboard.press("ArrowRight"); // establish focus on a top-row tile
-    await page.keyboard.press("ArrowUp"); // reach the language switch (existing ADR-0024 behavior)
+    // Already focused on a top-row tile on load — one ArrowUp reaches the
+    // language switch (existing ADR-0024 behavior).
+    await page.keyboard.press("ArrowUp");
     let focusedId = await page.evaluate(() => document.activeElement?.id ?? null);
     assert.equal(focusedId, "lang-toggle", "test setup invalid: expected the language switch focused first");
 
@@ -698,7 +711,8 @@ test(`${ENTRY_PAGE} the feedback control doesn't disrupt the tile grid's or lang
   try {
     await gotoEntryPage(page);
 
-    await page.keyboard.press("ArrowRight");
+    // Already focused on a top-row tile on load (renderHome()'s own
+    // initial focusWhere()).
     const topRowChannel = await focusedChannel(page);
     assert.notEqual(topRowChannel, null, "test setup invalid: expected a tile to be focused");
 
