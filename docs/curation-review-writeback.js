@@ -53,31 +53,46 @@ export function appendBlocklistEntries(blocklistYamlText, rejected, today) {
   return `${base}\n${entries}`;
 }
 
+// Stamps `approvedAt: today` on every video in `approvedIds` (spec #274's
+// "New this week" badge) — skips a video that already carries an
+// `approvedAt`, so a later, unrelated Curation run can never reset an
+// already-approved video's "new" window.
+export function stampApprovedAt(videosJson, approvedIds, today) {
+  return {
+    ...videosJson,
+    videos: videosJson.videos.map((video) =>
+      approvedIds.includes(video.id) && video.approvedAt === undefined
+        ? { ...video, approvedAt: today }
+        : video,
+    ),
+  };
+}
+
 // Finishing a review (spec #105's "Finishing a review" decision, extended
-// by ADR-0019's Duplicate disposition and ticket #162/#159's undecided
-// candidates): rewrites the standing branch — removes rejected, duplicate,
-// and deferred candidates from that branch's videos.json in one pass,
-// appends blocklist.yaml entries only for the rejected ones (neither
-// Duplicate nor Deferred ever touches the blocklist — the video itself is
-// fine, or simply hasn't been judged yet) — then merges the PR. Only the
-// merge actually publishes anything to main; when there's nothing to
-// remove, the branch's videos.json is already correct as-is (ticket #106's
-// automated run wrote the candidates straight into it), so no commit is
-// needed before merging.
+// by ADR-0019's Duplicate disposition, ticket #162/#159's undecided
+// candidates, and spec #274's approvedAt stamp): rewrites the standing
+// branch — removes rejected, duplicate, and deferred candidates from that
+// branch's videos.json and stamps approvedAt on the newly-approved ones, in
+// one pass — appends blocklist.yaml entries only for the rejected ones
+// (neither Duplicate nor Deferred ever touches the blocklist — the video
+// itself is fine, or simply hasn't been judged yet) — then merges the PR.
+// Only the merge actually publishes anything to main; when neither removal
+// nor stamping changes anything, the branch's videos.json is already
+// correct as-is, so no commit is needed before merging.
 export async function finishReview(client, runData, writeBackPayload, today) {
   const { pr, videosJson } = runData;
-  const { rejected, duplicates, deferred } = writeBackPayload;
+  const { rejected, duplicates, deferred, approvedIds } = writeBackPayload;
   const toRemove = [...rejected, ...duplicates, ...deferred];
 
-  if (toRemove.length > 0) {
-    const newVideosJson = removeRejectedFromVideosJson(videosJson, toRemove);
+  const newVideosJson = stampApprovedAt(removeRejectedFromVideosJson(videosJson, toRemove), approvedIds, today);
+  if (JSON.stringify(newVideosJson) !== JSON.stringify(videosJson)) {
     const videosSha = await client.getFileSha(pr.headRef, VIDEOS_JSON_PATH);
     await client.updateFile(
       pr.headRef,
       VIDEOS_JSON_PATH,
       JSON.stringify(newVideosJson, null, 2),
       videosSha,
-      "Remove rejected, duplicate, and deferred curation candidates",
+      "Remove rejected/duplicate/deferred curation candidates and stamp approvedAt",
     );
   }
 
