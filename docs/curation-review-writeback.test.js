@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   removeRejectedFromVideosJson,
   appendBlocklistEntries,
+  stampApprovedAt,
   finishReview,
 } from "./curation-review-writeback.js";
 
@@ -137,6 +138,51 @@ test("appendBlocklistEntries: appends only the not-yet-present candidate when on
   );
 });
 
+test("stampApprovedAt: stamps approvedAt on every video whose id is in approvedIds", () => {
+  const videosJson = {
+    videos: [{ id: "a1", source: "s" }, { id: "b2", source: "s" }],
+    schedules: {},
+  };
+
+  assert.deepEqual(stampApprovedAt(videosJson, ["a1"], "2026-11-17"), {
+    videos: [{ id: "a1", source: "s", approvedAt: "2026-11-17" }, { id: "b2", source: "s" }],
+    schedules: {},
+  });
+});
+
+test("stampApprovedAt: leaves a non-matching video's record untouched", () => {
+  const videosJson = { videos: [{ id: "b2", source: "s" }], schedules: {} };
+
+  assert.deepEqual(stampApprovedAt(videosJson, ["a1"], "2026-11-17"), {
+    videos: [{ id: "b2", source: "s" }],
+    schedules: {},
+  });
+});
+
+test("stampApprovedAt: does not overwrite an already-present approvedAt", () => {
+  const videosJson = {
+    videos: [{ id: "a1", source: "s", approvedAt: "2026-01-01" }],
+    schedules: {},
+  };
+
+  assert.deepEqual(stampApprovedAt(videosJson, ["a1"], "2026-11-17"), {
+    videos: [{ id: "a1", source: "s", approvedAt: "2026-01-01" }],
+    schedules: {},
+  });
+});
+
+test("stampApprovedAt: preserves every other top-level key on videosJson", () => {
+  const videosJson = {
+    videos: [{ id: "a1", source: "s" }],
+    schedules: { "Music - Modern": { scheduleStart: "2026-01-01" } },
+  };
+
+  assert.deepEqual(stampApprovedAt(videosJson, ["a1"], "2026-11-17"), {
+    videos: [{ id: "a1", source: "s", approvedAt: "2026-11-17" }],
+    schedules: { "Music - Modern": { scheduleStart: "2026-01-01" } },
+  });
+});
+
 function createRecordingFakeClient({ currentBlocklistYaml = "existing\n" } = {}) {
   const calls = [];
   return {
@@ -183,7 +229,7 @@ test("finishReview: when there are rejections, commits the trimmed videos.json a
       method: "updateFile",
       branch: "curation/weekly-update",
       path: "docs/data/videos.json",
-      content: '{\n  "videos": [\n    {\n      "id": "a1"\n    }\n  ],\n  "schedules": {}\n}',
+      content: '{\n  "videos": [\n    {\n      "id": "a1",\n      "approvedAt": "2026-11-17"\n    }\n  ],\n  "schedules": {}\n}',
       sha: "videos-sha",
       hasMessage: true,
     },
@@ -202,7 +248,7 @@ test("finishReview: when there are rejections, commits the trimmed videos.json a
   ]);
 });
 
-test("finishReview: when there are no rejections, duplicates, or deferred, skips both file updates and only merges the PR", async () => {
+test("finishReview: when there are no rejections, duplicates, or deferred, skips the blocklist update and only commits the approvedAt stamp before merging", async () => {
   const client = createRecordingFakeClient();
   const pr = { number: 7, headRef: "curation/weekly-update", headSha: "sha1" };
   const runData = {
@@ -214,8 +260,34 @@ test("finishReview: when there are no rejections, duplicates, or deferred, skips
   await finishReview(client, runData, writeBackPayload, "2026-11-17");
 
   assert.deepEqual(client.calls, [
+    { method: "getFileSha", ref: "curation/weekly-update", path: "docs/data/videos.json" },
+    {
+      method: "updateFile",
+      branch: "curation/weekly-update",
+      path: "docs/data/videos.json",
+      content: '{\n  "videos": [\n    {\n      "id": "a1",\n      "approvedAt": "2026-11-17"\n    }\n  ],\n  "schedules": {}\n}',
+      sha: "videos-sha",
+      hasMessage: true,
+    },
     { method: "waitForMergeable", number: 7 },
     { method: "mergePull", number: 7 },
+  ]);
+});
+
+test("finishReview: when there is nothing to remove and every video already carries an approvedAt, skips the videos.json update entirely and only merges the PR", async () => {
+  const client = createRecordingFakeClient();
+  const pr = { number: 8, headRef: "curation/weekly-update", headSha: "sha1" };
+  const runData = {
+    pr,
+    videosJson: { videos: [{ id: "a1", approvedAt: "2026-01-01" }], schedules: {} },
+  };
+  const writeBackPayload = { approvedIds: ["a1"], rejected: [], duplicates: [], deferred: [] };
+
+  await finishReview(client, runData, writeBackPayload, "2026-11-17");
+
+  assert.deepEqual(client.calls, [
+    { method: "waitForMergeable", number: 8 },
+    { method: "mergePull", number: 8 },
   ]);
 });
 
@@ -291,7 +363,7 @@ test("finishReview: a duplicate-only run removes the duplicate from videos.json 
       branch: "curation/weekly-update",
       path: "docs/data/videos.json",
       content:
-        '{\n  "videos": [\n    {\n      "id": "seb-mukan",\n      "source": "movies_hdmona"\n    }\n  ],\n  "schedules": {}\n}',
+        '{\n  "videos": [\n    {\n      "id": "seb-mukan",\n      "source": "movies_hdmona",\n      "approvedAt": "2026-11-17"\n    }\n  ],\n  "schedules": {}\n}',
       sha: "videos-sha",
       hasMessage: true,
     },
@@ -324,7 +396,7 @@ test("finishReview: a deferred-only run (nothing decided) removes the undecided 
       branch: "curation/weekly-update",
       path: "docs/data/videos.json",
       content:
-        '{\n  "videos": [\n    {\n      "id": "a1",\n      "source": "s"\n    }\n  ],\n  "schedules": {}\n}',
+        '{\n  "videos": [\n    {\n      "id": "a1",\n      "source": "s",\n      "approvedAt": "2026-11-17"\n    }\n  ],\n  "schedules": {}\n}',
       sha: "videos-sha",
       hasMessage: true,
     },
@@ -397,7 +469,9 @@ test("finishReview: rejected, duplicate, and deferred candidates are all removed
   const videosUpdate = client.calls.find(
     (call) => call.method === "updateFile" && call.path === "docs/data/videos.json",
   );
-  assert.deepEqual(JSON.parse(videosUpdate.content).videos, [{ id: "a1", source: "s" }]);
+  assert.deepEqual(JSON.parse(videosUpdate.content).videos, [
+    { id: "a1", source: "s", approvedAt: "2026-11-17" },
+  ]);
 
   const blocklistUpdate = client.calls.find(
     (call) => call.method === "updateFile" && call.path === "curation/blocklist.yaml",
