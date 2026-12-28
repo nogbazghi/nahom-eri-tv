@@ -797,6 +797,29 @@ main {
   outline-offset: -2px;
 }
 
+/* Per-row Share control (docs/share-ui.js), ticket #284, part of spec #282
+   — sits in .guide-chan after .favorite-toggle and .day-view-toggle (the
+   required control order), same pushed-right placement and sizing as the
+   other two. Never rendered at all on a disabled row or a TV Platform App
+   (createShareControl() returns null), so no [hidden]/opacity treatment is
+   needed here the way .guide-row[aria-disabled="true"] needs for its own
+   always-present children. */
+.share-toggle {
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  padding: 0.3rem;
+  font-size: 1rem;
+  line-height: 1;
+  color: var(--muted-dim);
+  cursor: pointer;
+}
+
+.share-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 /* Day view panel (docs/app.js openDayView()/closeDayView()), ticket #266 —
    a full takeover of #screen, same z-index/positioning approach as
    .player-stall-fallback above, layered above both the player and the
