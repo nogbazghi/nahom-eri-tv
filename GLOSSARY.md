@@ -86,7 +86,15 @@ _Avoid_: Native app (implies a rebuild; these reuse the existing web codebase as
 
 **Favorite**:
 A viewer's own marking of a Channel for quick return, kept only in that browser/device's storage (nothing is synced or shared). Favoriting doesn't reorganize the guide — it only pins the channel into its own section for faster access. Applies to Channel rows only; a Live event row is too short-lived to be worth favoriting. How a viewer marks one varies by platform: phone/web's per-row star button vs. Android TV's long-press gesture — see Favorite toggle (TV).
-_Avoid_: Bookmark (already used elsewhere for the channel-in-URL shareability behavior, a different concept), Pin, Star (these name the UI affordance, not the concept)
+_Avoid_: Bookmark (superseded by **Share link** as the name for the channel-in-URL shareability mechanism), Pin, Star (these name the UI affordance, not the concept)
+
+**Share link**:
+A URL that addresses one Channel or Live event directly — `?channel=<slug>` for a Channel row (already kept in sync with whatever's tuned), `?live=<video-id>` for a Live event row, keyed on the same video ID that identifies the row itself. Opening one tunes straight to its target; a `?live=` link opened after that Live event row has been removed from the guide shows an explicit "this event has ended" state rather than silently falling through to default channel selection. Phone/web only — no equivalent exists on any TV Platform App.
+_Avoid_: Bookmark (the older, informal name for this same mechanism), Deep link (fine as a casual synonym, but "Share link" ties it to the feature it exists for)
+
+**Share action**:
+The per-row control (Channel row or Live event row, phone/web only — hidden on a disabled Channel row and on every TV Platform App, the same way the Cast button hides where the Cast SDK doesn't exist) that composes a WhatsApp message — "Watch {name} live on Nahom Eri TV: {link}", using the Channel's `display_name` or the Live event's `liveEventDisplayName` — around that row's **Share link**, and opens it via a direct `wa.me` link. Sits after the existing Favorite/Day view control cluster in each row's affordance order. See [ADR-0034](./docs/adr/0034-share-action-uses-a-direct-wame-link-not-the-web-share-api.md), [ADR-0035](./docs/adr/0035-expired-live-event-share-links-show-an-ended-state.md).
+_Avoid_: Share button (names the UI affordance, not the concept), Bookmark
 
 **Guide section**:
 One of the three fixed, ordered groups — Live events, Favorites, full channel list — that both the Guide and the Home screen (TV) arrange their Channel rows/tiles into, in that order. A Guide section that would otherwise be empty (no Live events, no Favorites yet) is omitted rather than shown with nothing in it.
