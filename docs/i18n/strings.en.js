@@ -41,6 +41,11 @@ export const strings = {
   // naming an action the way the two keys above do.
   favoritedStateAriaLabel: "Favorited",
 
+  // Per-row Day view control (docs/day-view-ui.js) and panel
+  // (docs/app.js), ticket #266, part of spec #264.
+  openDayViewAriaLabel: "Open Day view",
+  closeDayViewAriaLabel: "Close Day view",
+
   // Favorites section heading (docs/app.js buildFavoritesSection()), ticket
   // #93, part of #89. Reused as the Android TV Home screen's Favorites tile
   // group heading (docs/tv-home.js, ticket #190).

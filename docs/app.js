@@ -8,6 +8,7 @@ import {
 import { isChannelAvailable } from "./channel-availability.js";
 import { createListNav } from "./nav.js";
 import { createFavoriteToggle, getFavorites, pruneFavorites } from "./favorites-ui.js";
+import { createDayViewControl, renderDayViewEntries } from "./day-view-ui.js";
 import { buildGuideSections } from "./guide-sections.js";
 import { filterChannelNames } from "./guide-filter.js";
 import {
@@ -55,6 +56,20 @@ let channelFilterQuery = "";
 // listener below; read by the filter input's "input" listener to recover
 // focus afterwards.
 let focusedChannelListName = null;
+// True while the Day view panel (ticket #266, part of spec #264) is showing
+// over the player/guide — tracked the same way guideOpen is, so the global
+// keydown handler can treat it as modal (Escape/Back closes it instead of
+// whatever Escape/arrow handling would otherwise run) and so closeDayView()
+// can no-op if it's somehow called while already closed.
+let dayViewOpen = false;
+// The Channel row to return keyboard/remote focus to once the Day view
+// closes — ticket #266's "closing returns focus to the row it was opened
+// from" acceptance criterion. Set by openDayView(), cleared by
+// closeDayView(). refreshChromeLanguage() below skips its usual
+// renderGuide() while this is set, specifically so a language toggle can't
+// rebuild the guide's rows out from under this reference while the Day view
+// is open.
+let dayViewReturnFocusRow = null;
 let playerReady = false;
 // True while a Cast session is active and the remote view (#casting-view)
 // is showing in place of the local player/guide (ticket #40, part of spec
@@ -123,6 +138,10 @@ const guideToggle = document.getElementById("guide-toggle");
 const guideFilterInput = document.getElementById("guide-filter-input");
 const guideFilterClear = document.getElementById("guide-filter-clear");
 const guideFilterEmpty = document.getElementById("guide-filter-empty");
+const dayViewPanel = document.getElementById("day-view-panel");
+const dayViewChannelNameEl = document.getElementById("day-view-channel-name");
+const dayViewListEl = document.getElementById("day-view-list");
+const dayViewCloseButton = document.getElementById("day-view-close");
 const toolbarChan = document.getElementById("toolbar-chan");
 const scheduleMessageEl = document.getElementById("schedule-message");
 const localView = document.getElementById("local-view");
@@ -501,6 +520,12 @@ function buildChannelRow(name) {
     `<span class="name"></span>`;
   chan.querySelector(".name").textContent = name;
   chan.appendChild(createFavoriteToggle(name, onFavoriteToggled));
+  // Unconditional, same as the Favorite toggle just above — including on an
+  // unavailable (nothing-scheduled) row, since dayViewEntries() naturally
+  // returns [] for one and openDayView() already renders that as the same
+  // "nothing scheduled" state (ticket #266, part of spec #264). Never added
+  // to a Live event row — renderLiveEventRow() below never calls this.
+  chan.appendChild(createDayViewControl(() => openDayView(row, name)));
   row.appendChild(chan);
 
   const track = document.createElement("div");
@@ -616,6 +641,44 @@ function clearChannelFilter() {
   guideFilterInput.value = "";
   guideFilterClear.hidden = true;
   renderGuide();
+}
+
+// renderDayViewEntries()'s own args, derived fresh from `channelName` — shared
+// by openDayView() and refreshChromeLanguage()'s re-render on a language
+// toggle, so the two can't drift apart on how those args are built.
+function dayViewRenderArgs(channelName) {
+  return {
+    videos: videosForChannel(channelName),
+    scheduleStartMs: new Date(schedules[channelName].scheduleStart).getTime(),
+    nowMs: Date.now(),
+  };
+}
+
+// Opens the Day view panel for `channelName`'s row, over the guide/player —
+// ticket #266, part of spec #264. Builds its entry list fresh every time
+// (dayViewEntries()'s cyclic-lineup math is cheap, same reasoning renderGuide()
+// already applies to the guide's own rows) rather than caching anything.
+function openDayView(row, channelName) {
+  dayViewReturnFocusRow = row;
+  dayViewChannelNameEl.textContent = channelName;
+  const nowEl = renderDayViewEntries(dayViewListEl, dayViewRenderArgs(channelName));
+  dayViewOpen = true;
+  dayViewPanel.hidden = false;
+  if (nowEl) nowEl.scrollIntoView({ block: "center" });
+  dayViewCloseButton.focus();
+}
+
+// Closes the Day view panel and returns focus to the row it was opened from
+// (ticket #266's own acceptance criterion) — the global keydown handler's
+// Escape/Backspace case and #day-view-close's click both go through this, so
+// neither can drift from the other.
+function closeDayView() {
+  if (!dayViewOpen) return;
+  dayViewOpen = false;
+  dayViewPanel.hidden = true;
+  const row = dayViewReturnFocusRow;
+  dayViewReturnFocusRow = null;
+  if (row) row.focus();
 }
 
 // True for a row that's the full channel list's own copy — excludes both the
@@ -859,7 +922,14 @@ function onPlayerError() {
 function refreshChromeLanguage() {
   guideToggle.textContent = guideOpen ? t("guideToggleCloseLabel") : t("guideToggleOpenLabel");
   goLiveButton.textContent = t("goLiveLabel");
-  if (guideOpen) renderGuide();
+  // Skipped while the Day view is open so its own renderDayViewEntries()
+  // re-render below (which needs dayViewReturnFocusRow's row still attached)
+  // isn't pulled out from under it by a guide rebuild — see
+  // dayViewReturnFocusRow's own comment above.
+  if (guideOpen && !dayViewOpen) renderGuide();
+  if (dayViewOpen) {
+    renderDayViewEntries(dayViewListEl, dayViewRenderArgs(dayViewReturnFocusRow.dataset.channel));
+  }
   if (lineupEmpty) showEmptyState();
   if (playerStalled) renderPlayerStallFallback();
   renderScheduleMessage();
@@ -870,6 +940,7 @@ refreshChromeLanguage();
 
 guideToggle.addEventListener("click", toggleGuide);
 goLiveButton.addEventListener("click", goLive);
+dayViewCloseButton.addEventListener("click", closeDayView);
 
 guideFilterInput.addEventListener("input", () => {
   channelFilterQuery = guideFilterInput.value;
@@ -947,6 +1018,37 @@ document.addEventListener("keydown", (event) => {
 
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
 
+  // The Day view panel (ticket #266, part of spec #264) is modal over the
+  // guide/player: Escape or Backspace ("Back" on a TV remote) closes it and
+  // returns focus to its row; every other shortcut below is suppressed while
+  // it's open, same as the `casting` early-return above.
+  if (dayViewOpen) {
+    if (key === "Escape" || key === "Backspace") {
+      event.preventDefault();
+      closeDayView();
+    }
+    return;
+  }
+
+  // The Channel row owning the currently-focused Day view control, or null
+  // if focus isn't on one — the one thing every branch below needs to check
+  // before deciding whether a key belongs to the row-level guideNav or to
+  // this per-item micro-region (ticket #266, part of spec #264, ADR-0031).
+  const dayViewControlRow = document.activeElement?.classList.contains("day-view-toggle")
+    ? document.activeElement.closest(".guide-row")
+    : null;
+
+  // "Back" (Escape/Backspace — see the dayViewOpen case above) on a row's Day
+  // view control, before it's even opened the panel, returns focus to the
+  // row — same outcome as ArrowLeft below, per ticket #266's "ArrowLeft/Back
+  // returns to the row" acceptance criterion — rather than falling through
+  // to the next check and closing the whole guide.
+  if (guideOpen && dayViewControlRow && (key === "Escape" || key === "Backspace")) {
+    event.preventDefault();
+    dayViewControlRow.focus();
+    return;
+  }
+
   if (key === "Escape") {
     closeGuide();
     return;
@@ -968,12 +1070,46 @@ document.addEventListener("keydown", (event) => {
     return;
   }
 
-  // ArrowLeft/ArrowRight do nothing once the guide is open — a channel row
-  // is one selectable unit (see GLOSSARY.md: Channel row), there's no
-  // horizontal target within it to move to.
+  // Up/Down while a Day view control holds focus returns to its row rather
+  // than handing the key straight to guideNav.move() — guideNav tracks focus
+  // by row index, oblivious to the control sitting beside it, so leaving this
+  // unguarded would silently jump focus to a neighboring *row* without ever
+  // landing back on the row the control belongs to.
+  if (guideOpen && dayViewControlRow && key in VERTICAL_ARROWS) {
+    event.preventDefault();
+    dayViewControlRow.focus();
+    return;
+  }
+
   if (guideOpen && key in VERTICAL_ARROWS) {
     event.preventDefault();
     guideNav.move(VERTICAL_ARROWS[key]);
+    return;
+  }
+
+  // ArrowRight/ArrowLeft move into and out of a focused Channel row's own
+  // per-item horizontal micro-region — currently just its Day view control
+  // (ticket #266, part of spec #264, ADR-0031) — composed here as plain
+  // .focus() calls rather than a nav.js change (same precedent as ADR-0024's
+  // "second navigable region"). This replaces the previous "ArrowLeft/
+  // ArrowRight do nothing once the guide is open" behavior for this one new
+  // target; the Favorite toggle is deliberately not reachable this way (it
+  // stays tap/click-only — see GLOSSARY.md's Favorite entry).
+  if (guideOpen && key === "ArrowRight") {
+    const focused = document.activeElement;
+    const control = focused && focused.classList.contains("guide-row")
+      ? focused.querySelector(".day-view-toggle")
+      : null;
+    if (control) {
+      event.preventDefault();
+      control.focus();
+    }
+    return;
+  }
+
+  if (guideOpen && key === "ArrowLeft" && dayViewControlRow) {
+    event.preventDefault();
+    dayViewControlRow.focus();
   }
 });
 

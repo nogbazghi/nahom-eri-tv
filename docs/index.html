@@ -96,6 +96,18 @@
           <div id="guide-rows"></div>
         </div>
 
+        <!-- Day view (ticket #266, part of spec #264): a read-only overlay
+             over the guide panel, listing one Channel's full day of
+             programming — built fresh by app.js's openDayView() on every
+             open, so #day-view-list has no static content of its own. -->
+        <div id="day-view-panel" class="day-view-panel" hidden role="dialog" aria-modal="true" aria-labelledby="day-view-channel-name">
+          <div class="day-view-header">
+            <span id="day-view-channel-name" class="day-view-channel-name"></span>
+            <button id="day-view-close" class="touch-target" type="button" data-i18n-aria-label="closeDayViewAriaLabel" aria-label="Close Day view">✕</button>
+          </div>
+          <div id="day-view-list" class="day-view-list"></div>
+        </div>
+
         <div class="toolbar">
           <span id="toolbar-chan" class="toolbar-chan"></span>
           <button id="cast-button" class="btn-cast touch-target" type="button" data-i18n-aria-label="castButtonAriaLabel" aria-label="Cast to TV" hidden disabled>📺</button>
