@@ -45,9 +45,9 @@ after(async () => {
   await new Promise((resolve) => server.close(resolve));
 });
 
-async function openGuideWithFixture(page) {
+async function openGuideWithFixture(page, lineup = fixtureLineup()) {
   await page.route("**/data/videos.json", (route) =>
-    route.fulfill({ contentType: "application/json", body: JSON.stringify(fixtureLineup()) })
+    route.fulfill({ contentType: "application/json", body: JSON.stringify(lineup) })
   );
   await page.goto(`${baseUrl}/index.html`, { waitUntil: "load" });
   await page.click("#guide-toggle");
@@ -83,6 +83,68 @@ test("clicking a Channel row's Day view control opens the panel listing its entr
       true,
       "the 'now' entry should be scrolled into the list's visible area"
     );
+  } finally {
+    await page.close();
+  }
+});
+
+// A fixed, clock-installed "now" (ticket #279, part of spec #274, same
+// page.clock pattern as badge-auto-hide.test.js) rather than real approvedAt
+// offsets against real wall-clock time — isNewThisWeek()'s 7-day cutoff is
+// evaluated against app.js's Date.now(), and the fake clock makes both the
+// "recent" and "old" cases deterministic instead of flaky near a boundary.
+const BADGE_FIXTURE_NOW_MS = Date.UTC(2026, 5, 15, 12, 0, 0);
+
+function badgeFixtureLineup() {
+  return {
+    videos: [
+      {
+        id: "alpha-1",
+        title: "Alpha Morning Show",
+        duration: 600,
+        channels: ["Alpha Channel"],
+        approvedAt: new Date(BADGE_FIXTURE_NOW_MS - 2 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+      {
+        id: "alpha-2",
+        title: "Alpha Afternoon Show",
+        duration: 600,
+        channels: ["Alpha Channel"],
+        approvedAt: new Date(BADGE_FIXTURE_NOW_MS - 10 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+    ],
+    schedules: {
+      "Alpha Channel": { scheduleStart: "2020-01-01T00:00:00.000Z" },
+    },
+    liveEvents: [],
+  };
+}
+
+test("a Day view entry shows the 'New this week' badge on every occurrence of a qualifying video, and never on one that doesn't qualify", async () => {
+  const page = await browser.newPage();
+  try {
+    await page.clock.install({ time: BADGE_FIXTURE_NOW_MS });
+    await openGuideWithFixture(page, badgeFixtureLineup());
+
+    await rowLocator(page, "Alpha Channel").locator(".day-view-toggle").click();
+
+    const entries = page.locator(".day-view-entry");
+    const entryCount = await entries.count();
+    // Both videos are 600s/10min, cycling through a full local day, so this
+    // just confirms the fixture actually exercises repeats of each video —
+    // not a claim about any particular count.
+    assert.ok(entryCount > 2, "expected the day's lineup to include repeats of each video");
+
+    for (let i = 0; i < entryCount; i++) {
+      const entry = entries.nth(i);
+      const title = await entry.evaluate((el) => el.textContent);
+      const badgeCount = await entry.locator(".day-view-entry-new-badge").count();
+      if (title.includes("Alpha Morning Show")) {
+        assert.equal(badgeCount, 1, `expected "${title}" (approvedAt 2 days ago) to show the badge`);
+      } else {
+        assert.equal(badgeCount, 0, `expected "${title}" (approvedAt 10 days ago) to show no badge`);
+      }
+    }
   } finally {
     await page.close();
   }

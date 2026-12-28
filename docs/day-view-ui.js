@@ -6,7 +6,7 @@
 // docs/browser-tests/day-view.test.js, which exercises the real rendered
 // page (opening/closing is app.js's own job, since only it owns guideRows/
 // the Day view panel/focus-return state).
-import { dayViewEntries } from "./schedule.js";
+import { dayViewEntries, isNewThisWeek } from "./schedule.js";
 import { localDayBounds, nowEntryIndex, formatEntryTime } from "./day-view.js";
 import { t } from "./i18n-ui.js";
 
@@ -82,6 +82,15 @@ export function renderDayViewEntries(listEl, { videos, scheduleStartMs, nowMs })
     start.textContent = formatEntryTime(entry.startMs);
     item.appendChild(start);
     item.appendChild(document.createTextNode(entry.video.title));
+    // Checked per entry, not deduped by video — ticket #279 wants the badge
+    // on every repeat occurrence within the day, not just the video's first.
+    if (isNewThisWeek(entry.video, nowMs)) {
+      const badge = document.createElement("span");
+      badge.className = "day-view-entry-new-badge";
+      badge.setAttribute("aria-hidden", "true");
+      badge.textContent = t("newThisWeekBadgeLabel");
+      item.appendChild(badge);
+    }
     listEl.appendChild(item);
     if (i === nowIndex) nowEl = item;
   });

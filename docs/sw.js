@@ -27,7 +27,7 @@
 // `node docs/generate-sw-cache-name.js --write` and commit the result.
 // docs/generate-sw-cache-name.test.js fails CI if this value drifts out of
 // sync with the real files.
-const CACHE_NAME = "eri-tv-shell-c6a4c71c44643620";
+const CACHE_NAME = "eri-tv-shell-2fafa22740e8d2a5";
 
 // The shell-asset list lives in shell-assets.json (not inline here) so it
 // can be shared with the hashing script that derives CACHE_NAME, without
