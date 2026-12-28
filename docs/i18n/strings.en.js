@@ -46,6 +46,11 @@ export const strings = {
   openDayViewAriaLabel: "Open Day view",
   closeDayViewAriaLabel: "Close Day view",
 
+  // Per-row Share control (docs/share-ui.js), ticket #284, part of spec
+  // #282. Not state-dependent, unlike the Favorite toggle above — Share has
+  // no toggled/untoggled state of its own.
+  shareChannelAriaLabel: "Share",
+
   // Favorites section heading (docs/app.js buildFavoritesSection()), ticket
   // #93, part of #89. Reused as the Android TV Home screen's Favorites tile
   // group heading (docs/tv-home.js, ticket #190).

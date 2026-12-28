@@ -9,6 +9,7 @@ import { isChannelAvailable } from "./channel-availability.js";
 import { createListNav } from "./nav.js";
 import { createFavoriteToggle, getFavorites, pruneFavorites } from "./favorites-ui.js";
 import { createDayViewControl, renderDayViewEntries } from "./day-view-ui.js";
+import { createShareControl } from "./share-ui.js";
 import { buildGuideSections } from "./guide-sections.js";
 import { filterChannelNames } from "./guide-filter.js";
 import {
@@ -526,6 +527,14 @@ function buildChannelRow(name) {
   // "nothing scheduled" state (ticket #266, part of spec #264). Never added
   // to a Live event row — renderLiveEventRow() below never calls this.
   chan.appendChild(createDayViewControl(() => openDayView(row, name)));
+  // Appended last, after both the Favorite toggle and the Day view control
+  // (spec #282's required row control-cluster order, ticket #284) — null on
+  // a disabled (nothing-scheduled) row or any TV Platform App, in which case
+  // there's nothing to append. Never added to a Live event row —
+  // renderLiveEventRow() above never calls this (ticket #285, blocked on
+  // this one, owns that).
+  const shareControl = createShareControl(name, slug(name), available);
+  if (shareControl) chan.appendChild(shareControl);
   row.appendChild(chan);
 
   const track = document.createElement("div");
