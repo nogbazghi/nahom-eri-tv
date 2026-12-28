@@ -318,9 +318,10 @@ test(`${ENTRY_PAGE} the Day view control doesn't interfere with the tile's own l
   }
 });
 
-// Ticket #280 (part of spec #274): mirrors day-view.test.js's own
-// "New this week" badge coverage for the row-based Guide, but exercises
-// tv-home.js's independently duplicated renderDayViewEntries() instead.
+// Ticket #280 (part of spec #274): covers the "New this week" badge for
+// tv-home.js's own, independently duplicated renderDayViewEntries() —
+// the Android TV Home rendering path. #279 (not part of this change)
+// covers the same badge for the row-based Guide's day-view-ui.js.
 test(`${ENTRY_PAGE} a Day view entry for a recently approved video shows the "New this week" badge, on every repeated occurrence`, async () => {
   const page = await browser.newPage();
   try {
