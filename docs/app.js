@@ -9,7 +9,8 @@ import { isChannelAvailable } from "./channel-availability.js";
 import { createListNav } from "./nav.js";
 import { createFavoriteToggle, getFavorites, pruneFavorites } from "./favorites-ui.js";
 import { createDayViewControl, renderDayViewEntries } from "./day-view-ui.js";
-import { createShareControl } from "./share-ui.js";
+import { createShareControl, createLiveEventShareControl } from "./share-ui.js";
+import { resolveLiveEventFromShareLink } from "./share.js";
 import { buildGuideSections } from "./guide-sections.js";
 import { filterChannelNames } from "./guide-filter.js";
 import {
@@ -94,6 +95,15 @@ let playerStalled = false;
 // once it has already fired) so clearing twice is harmless.
 let playerStallTimeoutId = null;
 
+// True once the Live event "ended" fallback (showLiveEventEndedState(),
+// ticket #285 part of spec #282) is showing — tracked the same way
+// lineupEmpty/playerStalled are, so a language toggle while it's up can
+// re-render its text without guessing from the DOM. Cleared either by
+// liveEventEndedBackButton's own handler (the only way out while the
+// state is showing) or never set in the first place for any other startup
+// path.
+let liveEventEnded = false;
+
 // Outcome of the most recent lineup-loader.js fetch cycle — "success" or
 // "error". Paired with navigator.onLine by selectLineupMessage() (inside
 // lineup-loader.js) to decide what, if anything, replaces the guide. Set
@@ -133,6 +143,9 @@ const goLiveButton = document.getElementById("go-live");
 const playerStallFallback = document.getElementById("player-stall-fallback");
 const playerStallMessageEl = document.getElementById("player-stall-message");
 const playerStallRetryButton = document.getElementById("player-stall-retry");
+const liveEventEndedFallback = document.getElementById("live-event-ended-fallback");
+const liveEventEndedMessageEl = document.getElementById("live-event-ended-message");
+const liveEventEndedBackButton = document.getElementById("live-event-ended-back");
 const guidePanel = document.getElementById("guide-panel");
 const guideRows = document.getElementById("guide-rows");
 const guideToggle = document.getElementById("guide-toggle");
@@ -202,8 +215,37 @@ function renderScheduleMessage() {
 // still runs and can still report the offline state.
 function tryStartPlayback() {
   if (!playerReady) return;
-  if (currentChannel !== null) return; // already playing, e.g. a later retry
+  // Already playing — e.g. a later retry, or whichever of
+  // playerReady/the lineup fetch resolved second arriving after the other
+  // already started something. liveEventEnded is deliberately NOT part of
+  // this guard: either half can resolve first (see the comment just
+  // above), so an early call can land here before liveEvents has its real
+  // data (still its [] startup default) and wrongly conclude the requested
+  // Live event is gone — the same race showEmptyState() below has always
+  // tolerated for pickInitialChannel()'s ?channel= case. Leaving
+  // liveEventEnded out of the guard lets the *next* call (once the lineup
+  // has genuinely loaded) re-resolve and correct it, the same way
+  // currentChannel staying null lets a later call correct an early
+  // showEmptyState().
+  if (currentChannel !== null || currentLiveEvent !== null) return;
   if (lineupStatus !== "success") return;
+
+  // ?live=<videoId> (ticket #285, part of spec #282) is resolved first,
+  // the same way ?channel= is resolved inside pickInitialChannel() below —
+  // a match tunes straight to that Live event; no match means the event
+  // has aged out of the guide (ADR-0035's "ended" state, never a silent
+  // fallthrough to the usual default-Channel pick below).
+  const requestedLiveEventId = new URLSearchParams(window.location.search).get("live");
+  if (requestedLiveEventId) {
+    const match = resolveLiveEventFromShareLink(requestedLiveEventId, liveEvents);
+    if (match) {
+      if (liveEventEnded) hideLiveEventEndedState();
+      tuneLiveEvent(match);
+    } else {
+      showLiveEventEndedState();
+    }
+    return;
+  }
 
   currentChannel = pickInitialChannel();
   if (currentChannel === null) {
@@ -443,6 +485,11 @@ function renderLiveEventRow(event, nowMs) {
     `<span class="dot" style="background:var(--accent)"></span>` +
     `<span class="name"></span>`;
   chan.querySelector(".name").textContent = event.displayName;
+  // Appended last, after the row's other content (spec #282's required
+  // control-cluster order — a Live event row has no Favorite toggle/Day
+  // view control to sit after, unlike a Channel row's buildChannelRow()
+  // below) — ticket #285, part of spec #282.
+  chan.appendChild(createLiveEventShareControl(event.displayName, event.id));
   row.appendChild(chan);
 
   const track = document.createElement("div");
@@ -889,6 +936,48 @@ playerStallRetryButton.addEventListener("click", () => {
   window.location.reload();
 });
 
+// ADR-0035/ticket #285 (part of spec #282): a stale ?live=<videoId> Share
+// link — one whose Live event has already been removed from the guide —
+// shows this explicit "ended" state in place of #player, with a path back
+// to the channel list, rather than silently falling through to the usual
+// default-Channel pick or redirecting off-site to the raw YouTube video.
+// Same full-takeover shape as showPlayerStallFallback() above (reuses its
+// .player-stall-fallback CSS), since both replace a #player that has
+// nothing real to show rather than overlaying a control on one that does.
+function renderLiveEventEndedFallback() {
+  liveEventEndedMessageEl.textContent = t("liveEventEndedMessage");
+  liveEventEndedBackButton.textContent = t("liveEventEndedBackLabel");
+}
+
+function showLiveEventEndedState() {
+  liveEventEnded = true;
+  playerWrap.classList.add("is-unavailable");
+  renderLiveEventEndedFallback();
+  liveEventEndedFallback.hidden = false;
+}
+
+function hideLiveEventEndedState() {
+  liveEventEnded = false;
+  liveEventEndedFallback.hidden = true;
+  playerWrap.classList.remove("is-unavailable");
+}
+
+liveEventEndedBackButton.addEventListener("click", () => {
+  hideLiveEventEndedState();
+  // Same "pick something to play" path tryStartPlayback() takes on a normal
+  // startup with no ?live= in the URL — pickInitialChannel() only ever
+  // reads ?channel=, so the still-present ?live= param in the address bar
+  // is simply ignored here, same as any other URL param this app doesn't
+  // recognize.
+  currentChannel = pickInitialChannel();
+  if (currentChannel === null) {
+    showEmptyState();
+  } else {
+    switchChannel(currentChannel);
+  }
+  openGuide();
+});
+
 function onPlayerStateChange(event) {
   // Feeds the per-Channel watch-qualification tracking (ticket #115, part
   // of #113): PLAYING begins/continues the sustained-playback clock for
@@ -941,6 +1030,7 @@ function refreshChromeLanguage() {
   }
   if (lineupEmpty) showEmptyState();
   if (playerStalled) renderPlayerStallFallback();
+  if (liveEventEnded) renderLiveEventEndedFallback();
   renderScheduleMessage();
 }
 

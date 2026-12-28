@@ -54,6 +54,11 @@ export const strings = {
   // file; please review before merge.
   shareChannelAriaLabel: "ኣካፍል",
 
+  // Live event row's own Share control, ticket #285, part of spec #282.
+  // Best-effort draft — see the reviewer note at the top of this file;
+  // please review before merge.
+  shareLiveEventAriaLabel: "ኣካፍል",
+
   // Favorites section heading (docs/app.js buildFavoritesSection()), ticket
   // #93, part of #89. Best-effort draft — see the reviewer note at the top
   // of this file.
@@ -80,6 +85,12 @@ export const strings = {
   // #172. Best-effort draft — see the reviewer note at the top of this file.
   playerStallMessage: "ቪድዮ ምጽዓን ኣይተኻእለን።",
   playerStallRetryLabel: "ዳግም ንምፍታን ጠውቕ",
+
+  // Live event "ended" fallback, ticket #285, part of spec #282. Best-effort
+  // draft — see the reviewer note at the top of this file; please review
+  // before merge.
+  liveEventEndedMessage: "እዚ ፍጻመ ተወዲኡ እዩ።",
+  liveEventEndedBackLabel: "ናብ ዝርዝር ቻነላት ተመለስ",
 
   // #cast-button (docs/cast-sender.js), ticket #39 — icon-only, so its
   // accessible name comes entirely from this aria-label.

@@ -51,6 +51,13 @@ export const strings = {
   // no toggled/untoggled state of its own.
   shareChannelAriaLabel: "Share",
 
+  // Live event row's own Share control (docs/share-ui.js), ticket #285,
+  // part of spec #282 — same text as shareChannelAriaLabel above, but kept
+  // as its own key (rather than reused) so the two rows' Share controls
+  // can be given different accessible names later without a shared key
+  // standing in the way.
+  shareLiveEventAriaLabel: "Share",
+
   // Favorites section heading (docs/app.js buildFavoritesSection()), ticket
   // #93, part of #89. Reused as the Android TV Home screen's Favorites tile
   // group heading (docs/tv-home.js, ticket #190).
@@ -81,6 +88,14 @@ export const strings = {
   // onReady within the stall window, regardless of why.
   playerStallMessage: "Couldn't load the video.",
   playerStallRetryLabel: "Tap to retry",
+
+  // Live event "ended" fallback (docs/app.js showLiveEventEndedState()),
+  // ticket #285, part of spec #282 — shown in place of #player when a
+  // ?live=<videoId> Share link is opened after that Live event row has
+  // aged out of the guide (ADR-0035), instead of silently falling through
+  // to default Channel selection or redirecting off-site.
+  liveEventEndedMessage: "This event has ended.",
+  liveEventEndedBackLabel: "Back to channel list",
 
   // #cast-button (docs/cast-sender.js), ticket #39 — icon-only, so its
   // accessible name comes entirely from this aria-label.

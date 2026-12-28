@@ -60,6 +60,16 @@
             <button id="player-stall-retry" class="touch-target" type="button" data-testid="player-stall-retry"></button>
           </div>
 
+          <!-- ADR-0035/ticket #285 (part of spec #282): a stale ?live=
+               Share link whose Live event has aged out of the guide shows
+               this in place of #player-stall-fallback above — same
+               full-takeover shape (shares its CSS class), distinct ids/
+               copy, shown by app.js's showLiveEventEndedState(). -->
+          <div id="live-event-ended-fallback" class="player-stall-fallback" data-testid="live-event-ended-fallback" role="alert" hidden>
+            <p id="live-event-ended-message"></p>
+            <button id="live-event-ended-back" class="touch-target" type="button" data-testid="live-event-ended-back"></button>
+          </div>
+
           <button id="go-live" class="touch-target" type="button" disabled>🔴 Go to Live</button>
           <div id="corner-badge">
             <div class="badge-top">

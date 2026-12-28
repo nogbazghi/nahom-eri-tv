@@ -19,3 +19,23 @@ export function shareMessage(name, link) {
 export function whatsAppShareUrl(message) {
   return `https://wa.me/?text=${encodeURIComponent(message)}`;
 }
+
+// New URL scheme (ticket #285, part of spec #282), keyed on the same video
+// id (liveEventVideoId) that already identifies a Live event row internally
+// — distinct from channelShareLink()'s ?channel=<slug> scheme since a Live
+// event has no slug of its own.
+export function liveEventShareLink(videoId) {
+  return `?live=${videoId}`;
+}
+
+// Resolves a ?live=<videoId> Share link against the guide's *current* Live
+// event rows (liveEvents, the same shape app.js's own `liveEvents` module
+// state holds) — returns the matching Live event, or null when no current
+// row has that video id. A Live event row is removed from the guide a fixed
+// window after start by design (ADR-0035), so null isn't an error case: it's
+// the signal that the event has aged out, and app.js's bootstrap uses it to
+// show an explicit "ended" state rather than falling through to a default
+// Channel.
+export function resolveLiveEventFromShareLink(videoId, liveEvents) {
+  return liveEvents.find((event) => event.id === videoId) ?? null;
+}
