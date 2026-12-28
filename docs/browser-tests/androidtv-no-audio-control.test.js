@@ -119,7 +119,9 @@ async function openPlayerScreen(page, initialState) {
     timeout: 2000,
   });
 
-  await page.keyboard.press("ArrowRight"); // focus the first tile
+  // Already focused on load (renderHome()'s own initial focusWhere(),
+  // ticket #190) — no ArrowRight needed to reach it, and ArrowRight from a
+  // tile now reaches its Day view control instead (ticket #267).
   await page.keyboard.press("Enter"); // open the Player screen, tuned to it
 
   await page.waitForFunction(() => document.getElementById("tv-player-screen").hidden === false, null, {
@@ -166,13 +168,13 @@ test(`${ENTRY_PAGE} Player screen: pressing 'm' is inert`, async () => {
   }
 });
 
-// The ArrowRight/Enter keypresses openPlayerScreen() itself sends to reach
-// the Player screen are real gestures (ADR-0018's listener is armed from
-// the moment tv-player.js's module runs, independent of which screen is
-// showing) — the first of them is already what unlocks playback here, so
-// there's no separate gesture left to send afterward: this asserts that
-// navigating to the Player screen itself produced exactly the one
-// playVideo() call ADR-0018's unmodified listener is responsible for.
+// The Enter keypress openPlayerScreen() itself sends to reach the Player
+// screen is a real gesture (ADR-0018's listener is armed from the moment
+// tv-player.js's module runs, independent of which screen is showing) — it
+// already unlocks playback here, so there's no separate gesture left to
+// send afterward: this asserts that navigating to the Player screen itself
+// produced exactly the one playVideo() call ADR-0018's unmodified listener
+// is responsible for.
 test(`${ENTRY_PAGE} Player screen: the gesture that opens it still calls playVideo(), and mute()/unMute() are never called`, async () => {
   const page = await browser.newPage();
   try {

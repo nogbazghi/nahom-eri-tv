@@ -244,7 +244,24 @@ body {
   gap: 1.75rem;
 }
 
+/* Ticket #267 (part of spec #264): each grid item is now this wrapper, not
+   the tile button directly — the Day view control below must be a sibling
+   of the tile, not nested inside it (a <button> can't validly contain
+   another focusable control, and a literal nested <button> would be
+   auto-closed by the HTML parser anyway). position:relative so the control
+   can be positioned against the tile beneath it; the tile itself is given
+   an explicit block/100% width below so it still fills the grid cell
+   exactly as it did when it was the direct grid item — getColumnCount()'s
+   own width math (docs/tv-home.js) depends on that staying true. Live
+   event tiles are wrapped the same way for grid-sizing consistency, even
+   though they get no Day view control (out of scope, spec #264). */
+.tv-tile-wrap {
+  position: relative;
+}
+
 .tv-tile {
+  display: block;
+  width: 100%;
   background: var(--surface);
   border: 2px solid transparent;
   border-radius: 0.6rem;
@@ -328,4 +345,150 @@ body {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent), 0 0 0 4px rgba(224, 184, 75, 0.25);
+}
+
+/* ---------- Day view control + overlay (ticket #267, spec #264) ---------- */
+
+/* Opposite corner from .tv-tile-favorite-badge (top-right, non-interactive)
+   — this one's a real focusable control, reached via ArrowRight from the
+   tile itself (docs/tv-home.js), never nested inside Up/Down/Left/Right's
+   usual grid traversal (createGridNav is unaware this exists). Always
+   visible, not focus/hover-revealed, so a viewer scanning the grid can see
+   every tile offers one. */
+.tv-tile-dayview-control {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 2;
+  width: 2.5rem;
+  height: 2.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  background: rgba(11, 11, 13, 0.6);
+  color: var(--fg);
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tv-tile-dayview-control:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent), 0 0 0 4px rgba(224, 184, 75, 0.25);
+}
+
+.tv-dayview-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  background: rgba(0, 0, 0, 0.75);
+}
+
+.tv-dayview-overlay[hidden] {
+  display: none;
+}
+
+.tv-dayview-panel {
+  width: min(44rem, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-radius: 0.75rem;
+  padding: 1.75rem;
+}
+
+.tv-dayview-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0 1.25rem;
+}
+
+.tv-dayview-header h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  letter-spacing: 0.04em;
+}
+
+.tv-dayview-close {
+  flex: none;
+  background: none;
+  border: 2px solid transparent;
+  border-radius: 0.4rem;
+  color: var(--fg);
+  font-size: 1.3rem;
+  line-height: 1;
+  padding: 0.4rem 0.75rem;
+  cursor: pointer;
+}
+
+.tv-dayview-close:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent), 0 0 0 4px rgba(224, 184, 75, 0.25);
+}
+
+.tv-dayview-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+}
+
+.tv-dayview-list[hidden] {
+  display: none;
+}
+
+.tv-dayview-entry {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--surface-2);
+}
+
+.tv-dayview-entry-time {
+  flex: none;
+  min-width: 4.5rem;
+  font-family: var(--font-mono);
+  color: var(--muted);
+}
+
+.tv-dayview-entry-title {
+  flex: 1;
+}
+
+.tv-dayview-entry-now-badge {
+  flex: none;
+  font-size: 0.75rem;
+  font-weight: bold;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+}
+
+/* Not just the badge — the whole row, so the auto-scrolled-to entry reads
+   clearly even before a viewer's eye finds the small badge text. */
+.tv-dayview-entry--now {
+  background: rgba(224, 184, 75, 0.12);
+}
+
+.tv-dayview-empty {
+  margin: 0;
+  padding: 2.5rem 0;
+  text-align: center;
+  color: var(--muted);
+}
+
+.tv-dayview-empty[hidden] {
+  display: none;
 }

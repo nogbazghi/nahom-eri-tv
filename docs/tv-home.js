@@ -28,7 +28,11 @@
 // onActivate to act on.
 import { watchLineup } from "./lineup-loader.js";
 import { t, onLanguageChange } from "./i18n-ui.js";
-import { channelNowState as channelNowStatePure } from "./schedule.js";
+import {
+  channelNowState as channelNowStatePure,
+  videosForChannel,
+  dayViewEntries as dayViewEntriesPure,
+} from "./schedule.js";
 import { isChannelAvailable } from "./channel-availability.js";
 import { createGridNav, createListNav } from "./nav.js";
 import { getFavorites, pruneFavorites, toggleFavoriteState } from "./favorites-ui.js";
@@ -94,6 +98,17 @@ const langSwitchEl = document.getElementById("lang-toggle");
 const voiceNoteControlEl = document.getElementById("tv-voice-note-control");
 const voiceNoteControlLabelEl = document.getElementById("tv-voice-note-control-label");
 const voiceNoteStatusEl = document.getElementById("tv-voice-note-status");
+
+// Ticket #267 (part of spec #264): the Day view overlay's own elements —
+// always present in androidtv.html, toggled via `hidden` (see the overlay's
+// own markup comment there).
+const dayViewOverlayEl = document.getElementById("tv-dayview-overlay");
+const dayViewHeadingEl = document.getElementById("tv-dayview-heading");
+const dayViewCloseEl = document.getElementById("tv-dayview-close");
+const dayViewListEl = document.getElementById("tv-dayview-list");
+const dayViewEmptyEl = document.getElementById("tv-dayview-empty");
+dayViewCloseEl.textContent = "✕"; // static glyph, language-independent — same "Close ✕" convention app.js's own guide-close button uses, see strings.en.js's guideToggleCloseLabel comment
+dayViewCloseEl.setAttribute("aria-label", t("dayViewCloseAriaLabel"));
 
 function channelNowState(channelName) {
   return channelNowStatePure(allVideos, schedules, channelName);
@@ -317,7 +332,19 @@ function applyFavoriteBadge(tile, name) {
   tile.setAttribute("aria-label", favorited ? `${name}, ${t("favoritedStateAriaLabel")}` : name);
 }
 
+// Ticket #267 (part of spec #264): returns the grid item itself (`wrap`,
+// a plain non-interactive div) alongside the tile button it contains —
+// callers append `wrap` to a .tv-grid, not `tile`. The wrap exists only so
+// the Day view control (buildDayViewControl below) can sit as the tile's
+// *sibling* rather than its child: a <button> can't validly contain another
+// focusable control, and the HTML parser would auto-close a literal nested
+// <button> anyway. See tv.css's .tv-tile-wrap comment for the sizing
+// consequence (the tile needs an explicit width:100% it didn't need back
+// when it was the direct grid item).
 function buildTileShell() {
+  const wrap = document.createElement("div");
+  wrap.className = "tv-tile-wrap";
+
   const tile = document.createElement("button");
   tile.type = "button";
   tile.className = "tv-tile";
@@ -338,8 +365,154 @@ function buildTileShell() {
   meta.appendChild(nameEl);
   tile.appendChild(meta);
 
-  return { tile, thumb, nameEl, media };
+  wrap.appendChild(tile);
+  return { wrap, tile, thumb, nameEl, media };
 }
+
+// Ticket #267 (part of spec #264): a Channel tile's Day view control — a
+// focusable sibling of the tile button (see buildTileShell's comment above
+// for why it can't be a child), reached via ArrowRight from the tile and
+// returning via ArrowLeft/Back (ARROW_HANDLERS/the keydown listener below),
+// distinct from the tile's own long-press-favorite/short-press-play gestures
+// (ADR-0026) — wholly separate listeners, no shared state with
+// wireActivation(). Present on every Channel tile regardless of
+// availability (spec #264's acceptance: "every Channel tile"), unlike the
+// tile's own preview/activation wiring, which buildChannelTile skips for an
+// unavailable channel.
+function buildDayViewControl(name) {
+  const control = document.createElement("button");
+  control.type = "button";
+  control.className = "tv-tile-dayview-control";
+  control.tabIndex = -1; // focus is managed entirely by script, not Tab order
+  control.textContent = "🗓";
+  control.setAttribute("aria-label", `${name}, ${t("dayViewControlAriaLabel")}`);
+  control.addEventListener("click", () => openDayView(name, control));
+  control.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") event.preventDefault();
+  });
+  control.addEventListener("keyup", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    openDayView(name, control);
+  });
+  return control;
+}
+
+// The control (not tile) that opened the overlay currently showing — null
+// while closed. Read back by closeDayView() below to know which tile's
+// focus to restore (the control's own tile sibling, via .tv-tile-wrap),
+// and by the keydown handler to know whether the overlay owns input right
+// now.
+let dayViewOriginControl = null;
+
+// Local midnight → local midnight for "today," read fresh each time the
+// overlay opens (not cached) — this is the one place Date/timezone logic
+// lives, mirroring schedule.js's own dayViewEntries() contract of taking
+// dayStartMs/dayEndMs as plain inputs rather than reading the clock itself.
+function todaysDayBounds() {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const dayStartMs = start.getTime();
+  return { dayStartMs, dayEndMs: dayStartMs + 24 * 60 * 60 * 1000 };
+}
+
+function formatEntryTime(ms) {
+  return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+// Renders `channelName`'s dayViewEntries() output into the overlay's list
+// (or its "nothing scheduled" state, reusing the same t("nothingScheduledLabel")
+// the row-based guide's own empty cells use — app.js:renderGuide()), and
+// returns the entry element containing "now" (or null, if there isn't
+// one — an empty list, or the rare instant where floating-point/clock skew
+// puts "now" exactly on a boundary) for openDayView() to auto-scroll to.
+function renderDayViewEntries(channelName) {
+  const videos = videosForChannel(allVideos, channelName);
+  const scheduleStartMs = new Date(schedules[channelName].scheduleStart).getTime();
+  const { dayStartMs, dayEndMs } = todaysDayBounds();
+  const entries = dayViewEntriesPure(videos, scheduleStartMs, dayStartMs, dayEndMs);
+
+  dayViewListEl.innerHTML = "";
+
+  if (entries.length === 0) {
+    dayViewListEl.hidden = true;
+    dayViewEmptyEl.textContent = t("nothingScheduledLabel");
+    dayViewEmptyEl.hidden = false;
+    return null;
+  }
+
+  dayViewEmptyEl.hidden = true;
+  dayViewListEl.hidden = false;
+
+  const nowMs = Date.now();
+  let nowEntryEl = null;
+
+  entries.forEach((entry) => {
+    const item = document.createElement("li");
+    item.className = "tv-dayview-entry";
+
+    const timeEl = document.createElement("span");
+    timeEl.className = "tv-dayview-entry-time";
+    timeEl.textContent = formatEntryTime(entry.startMs);
+    item.appendChild(timeEl);
+
+    const titleEl = document.createElement("span");
+    titleEl.className = "tv-dayview-entry-title";
+    titleEl.textContent = entry.video.title;
+    item.appendChild(titleEl);
+
+    if (entry.startMs <= nowMs && nowMs < entry.endMs) {
+      item.classList.add("tv-dayview-entry--now");
+      const nowBadge = document.createElement("span");
+      nowBadge.className = "tv-dayview-entry-now-badge";
+      nowBadge.textContent = t("nowLabel");
+      item.appendChild(nowBadge);
+      nowEntryEl = item;
+    }
+
+    dayViewListEl.appendChild(item);
+  });
+
+  return nowEntryEl;
+}
+
+// Opens the Day view overlay for `channelName`, remembering `originControl`
+// (the Day view control that triggered it) so closeDayView() can return
+// focus to that control's own tile — spec #264's "closing returns focus to
+// the originating tile," not to the control itself, so a viewer who closes
+// it lands back in the grid's own ArrowLeft/Right flow rather than having
+// to arrow left once more first.
+function openDayView(channelName, originControl) {
+  dayViewOriginControl = originControl;
+  dayViewHeadingEl.textContent = channelName;
+  const nowEntryEl = renderDayViewEntries(channelName);
+  dayViewOverlayEl.hidden = false;
+  dayViewCloseEl.focus();
+  if (nowEntryEl) nowEntryEl.scrollIntoView({ block: "center" });
+}
+
+function isDayViewOpen() {
+  return !dayViewOverlayEl.hidden;
+}
+
+function closeDayView() {
+  dayViewOverlayEl.hidden = true;
+  dayViewListEl.innerHTML = "";
+  const originControl = dayViewOriginControl;
+  dayViewOriginControl = null;
+
+  const originTile = originControl?.closest(".tv-tile-wrap")?.querySelector(".tv-tile");
+  if (originTile && originTile.isConnected) {
+    originTile.focus();
+  } else {
+    // The grid was rebuilt while the overlay was open (e.g. a lineup
+    // refresh/language toggle mid-view) — same by-name fallback
+    // openPlayerScreen()/onFavoriteToggled() already rely on elsewhere in
+    // this file.
+    gridNav.focusWhere((tile) => tile.dataset.channel === lastFocusedChannel);
+  }
+}
+
+dayViewCloseEl.addEventListener("click", closeDayView);
 
 // One Channel's tile — the shared shape between its Favorites-section copy
 // and its full-list copy (mirroring app.js's buildChannelRow() reuse for
@@ -352,13 +525,17 @@ function buildChannelTile(name) {
   const { videos, index } = channelNowState(name);
   const available = isChannelAvailable(videos);
 
-  const { tile, thumb, nameEl, media } = buildTileShell();
+  const { wrap, tile, thumb, nameEl, media } = buildTileShell();
   tile.dataset.channel = name;
   nameEl.textContent = name;
+  // Every Channel tile gets one, available or not (spec #264's own
+  // acceptance criteria) — unlike the preview/activation wiring below,
+  // which an unavailable channel skips entirely.
+  wrap.appendChild(buildDayViewControl(name));
 
   if (!available) {
     tile.setAttribute("aria-disabled", "true");
-    return tile;
+    return wrap;
   }
 
   applyFavoriteBadge(tile, name);
@@ -369,20 +546,22 @@ function buildChannelTile(name) {
   });
   wireActivation(tile);
 
-  return tile;
+  return wrap;
 }
 
 // One Live event's tile — see the module comment above for why selecting
 // one is currently a no-op (no data-channel for gridNav's onActivate to
 // act on, and no click handler below).
 function buildLiveEventTile(event) {
-  const { tile, thumb, nameEl, media } = buildTileShell();
+  const { wrap, tile, thumb, nameEl, media } = buildTileShell();
   nameEl.textContent = `🔴 ${event.displayName}`;
   thumb.src = thumbnailUrl(event.id);
   // No lineup/offset to seek within — same "just that one video, from the
-  // start" contract as tv-player.js's own playLiveEvent().
+  // start" contract as tv-player.js's own playLiveEvent(). No Day view
+  // control either — Live events are explicitly out of scope for ticket
+  // #267 (spec #264's single-scheduled-start, no-cyclic-lineup exclusion).
   wirePreview(tile, media, () => ({ videoId: event.id, startSeconds: 0 }));
-  return tile;
+  return wrap;
 }
 
 function buildGroup(heading, tiles, { isFavoritesSection = false } = {}) {
@@ -509,6 +688,11 @@ function isVoiceNoteControlFocused() {
   return document.activeElement === voiceNoteControlEl;
 }
 
+// Ticket #267 (part of spec #264).
+function isDayViewControlFocused() {
+  return document.activeElement?.classList?.contains("tv-tile-dayview-control") ?? false;
+}
+
 wireVoiceNoteControl(voiceNoteControlEl, voiceNoteControlLabelEl, voiceNoteStatusEl);
 
 // Hides this screen and hands off to the Player screen (ticket #189) via
@@ -553,9 +737,23 @@ gridEl.addEventListener("focusin", (event) => {
 // Voice note control returns to the switch, which in turn still returns to
 // the grid exactly as before. Left/Right on the Voice note control are
 // no-ops, the same policy as the switch's own single-item region.
+//
+// Ticket #267 (part of spec #264) adds a fourth, per-item kind of region —
+// not a sibling of the grid the way the three regions above are, but a
+// one-item micro-region hanging off *each* focused tile: ArrowRight from a
+// Channel tile moves into that tile's own Day view control (a focusable
+// sibling, not a grid item — getGridItems() only ever returns `.tv-tile`
+// elements, so gridNav itself is entirely unaware this control exists),
+// and ArrowLeft from the control returns to its tile. ArrowRight is
+// therefore no longer gridNav.moveHorizontal(1) while a tile is focused —
+// a tile's Day view control is reached before its right-hand neighbor tile
+// is (spec #264's own decision; createGridNav's moveHorizontal/moveVertical
+// contract itself is otherwise unchanged, per ticket #267's acceptance
+// criteria). ArrowLeft while a tile (not a control) is focused still moves
+// across the grid exactly as before.
 const ARROW_HANDLERS = {
   ArrowUp: () => {
-    if (isVoiceNoteControlFocused()) return;
+    if (isVoiceNoteControlFocused() || isDayViewControlFocused()) return;
     if (isLangSwitchFocused()) {
       voiceNoteNav.focusWhere(() => true);
       return;
@@ -569,6 +767,7 @@ const ARROW_HANDLERS = {
     }
   },
   ArrowDown: () => {
+    if (isDayViewControlFocused()) return;
     if (isVoiceNoteControlFocused()) {
       langNav.focusWhere(() => true);
     } else if (isLangSwitchFocused()) {
@@ -578,10 +777,24 @@ const ARROW_HANDLERS = {
     }
   },
   ArrowLeft: () => {
-    if (!isLangSwitchFocused() && !isVoiceNoteControlFocused()) gridNav.moveHorizontal(-1);
+    if (isLangSwitchFocused() || isVoiceNoteControlFocused()) return;
+    if (isDayViewControlFocused()) {
+      document.activeElement.closest(".tv-tile-wrap")?.querySelector(".tv-tile")?.focus();
+      return;
+    }
+    gridNav.moveHorizontal(-1);
   },
   ArrowRight: () => {
-    if (!isLangSwitchFocused() && !isVoiceNoteControlFocused()) gridNav.moveHorizontal(1);
+    if (isLangSwitchFocused() || isVoiceNoteControlFocused() || isDayViewControlFocused()) return;
+    const focused = document.activeElement;
+    const control = focused?.classList?.contains("tv-tile")
+      ? focused.closest(".tv-tile-wrap")?.querySelector(".tv-tile-dayview-control")
+      : null;
+    if (control) {
+      control.focus();
+      return;
+    }
+    gridNav.moveHorizontal(1);
   },
 };
 
@@ -590,6 +803,18 @@ const ARROW_HANDLERS = {
 // screen is showing.
 document.addEventListener("keydown", (event) => {
   if (homeScreenEl.hidden) return; // the Player screen owns input while it's showing
+
+  // The Day view overlay (ticket #267) is a full takeover with exactly one
+  // focusable element (its close button) — Escape/Back is the only key it
+  // cares about; everything else (arrows especially, which would otherwise
+  // reach gridNav underneath) is swallowed while it's open.
+  if (isDayViewOpen()) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeDayView();
+    }
+    return;
+  }
 
   const handler = ARROW_HANDLERS[event.key];
   if (handler) {
@@ -605,6 +830,7 @@ document.addEventListener("keydown", (event) => {
 function refreshChromeLanguage() {
   renderHomeMessage();
   refreshVoiceNoteControlLabel(voiceNoteControlEl, voiceNoteControlLabelEl);
+  dayViewCloseEl.setAttribute("aria-label", t("dayViewCloseAriaLabel"));
   if (lineupStatus === "success" && !scheduleMessage) renderHome();
 }
 

@@ -239,4 +239,14 @@ export const strings = {
   voiceNoteMicDeniedMessage: "Feedback needs microphone access. Please allow it in your device settings.",
   voiceNoteSuccessMessage: "Thanks — your feedback was sent.",
   voiceNoteErrorMessage: "Couldn't send your feedback. Please try again.",
+
+  // Android TV Home screen's Day view control (docs/tv-home.js, ticket
+  // #267, part of spec #264) — a per-tile control reached via ArrowRight,
+  // separate from the tile's own long-press-favorite/short-press-play
+  // actions. dayViewControlAriaLabel is composed as `${channel}, ${…}`,
+  // the same pattern favoritedStateAriaLabel above already uses.
+  // nowLabel/nothingScheduledLabel (above) are reused for the entry list's
+  // "now" marker and empty state.
+  dayViewControlAriaLabel: "day view",
+  dayViewCloseAriaLabel: "Close day view",
 };
