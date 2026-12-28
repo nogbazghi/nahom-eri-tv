@@ -215,4 +215,8 @@ export const strings = {
   // file; please review before merge.
   dayViewControlAriaLabel: "መደብ መዓልቲ",
   dayViewCloseAriaLabel: "መደብ መዓልቲ ዕጸው",
+
+  // "New this week" badge (ticket #278). Best-effort draft — see the
+  // reviewer note at the top of this file; please review before merge.
+  newThisWeekBadgeLabel: "ሓድሽ ናይዚ ሰሙን",
 };

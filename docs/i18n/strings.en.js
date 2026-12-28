@@ -249,4 +249,8 @@ export const strings = {
   // "now" marker and empty state.
   dayViewControlAriaLabel: "day view",
   dayViewCloseAriaLabel: "Close day view",
+
+  // "New this week" badge (ticket #278, part of spec #274) — shown on both
+  // the row-based Guide's Day view and Android TV Home's Day view.
+  newThisWeekBadgeLabel: "New this week",
 };

@@ -7,6 +7,7 @@ import {
   videosForChannel,
   channelNowState,
   dayViewEntries,
+  isNewThisWeek,
 } from "./schedule.js";
 
 test("totalDuration: sums the duration of every video in the list", () => {
@@ -16,6 +17,31 @@ test("totalDuration: sums the duration of every video in the list", () => {
 
 test("totalDuration: zero for an empty list", () => {
   assert.equal(totalDuration([]), 0);
+});
+
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+test("isNewThisWeek: true for an approvedAt just under 7 days old", () => {
+  const nowMs = 1_000_000_000_000;
+  const video = { approvedAt: new Date(nowMs - SEVEN_DAYS_MS + 1000).toISOString() };
+  assert.equal(isNewThisWeek(video, nowMs), true);
+});
+
+test("isNewThisWeek: false for an approvedAt just over 7 days old", () => {
+  const nowMs = 1_000_000_000_000;
+  const video = { approvedAt: new Date(nowMs - SEVEN_DAYS_MS - 1000).toISOString() };
+  assert.equal(isNewThisWeek(video, nowMs), false);
+});
+
+test("isNewThisWeek: false for a video with no approvedAt field", () => {
+  const nowMs = 1_000_000_000_000;
+  assert.equal(isNewThisWeek({}, nowMs), false);
+});
+
+test("isNewThisWeek: false for a future-dated approvedAt (clock-skew guard)", () => {
+  const nowMs = 1_000_000_000_000;
+  const video = { approvedAt: new Date(nowMs + 1000).toISOString() };
+  assert.equal(isNewThisWeek(video, nowMs), false);
 });
 
 test("videosForChannel: keeps only videos whose channels list includes the given channel", () => {
