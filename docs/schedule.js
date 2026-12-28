@@ -70,3 +70,17 @@ export function channelNowState(allVideos, schedules, channelName) {
   const { index, offset } = currentPosition(videos, scheduleStartMs);
   return { videos, index, offset };
 }
+
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+// Whether to show the "New this week" badge (ticket #278, part of spec
+// #274). Rejects a missing approvedAt (every video in videos.json before
+// this feature ships has none) and a future-dated one (clock skew) rather
+// than treating either as perpetually "new."
+export function isNewThisWeek(video, nowMs) {
+  if (!video.approvedAt) return false;
+  const approvedAtMs = Date.parse(video.approvedAt);
+  if (Number.isNaN(approvedAtMs)) return false;
+  const ageMs = nowMs - approvedAtMs;
+  return ageMs >= 0 && ageMs < SEVEN_DAYS_MS;
+}
