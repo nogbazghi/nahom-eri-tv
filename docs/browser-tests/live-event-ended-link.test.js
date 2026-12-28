@@ -141,6 +141,17 @@ test("opening a stale ?live=<videoId> link (its event already aged out of the gu
     await page.getByTestId("live-event-ended-back").click();
     assert.equal(await fallback.isHidden(), true, "expected the 'ended' state to clear once back is tapped");
     assert.equal(await page.isHidden("#guide-panel"), false, "expected tapping back to open the guide/channel list");
+
+    // The recovery must be durable across a refresh: switchChannel() (which
+    // the back button calls into, via pickInitialChannel()) has to strip
+    // the stale ?live= param, not just add ?channel= alongside it — left in
+    // place, a refresh would hand the stale id straight back to
+    // tryStartPlayback()'s ?live= resolution (it runs before ?channel= is
+    // ever consulted) and re-show this same "ended" state instead of
+    // staying on the channel just picked via this button.
+    const search = await page.evaluate(() => window.location.search);
+    assert.equal(search.includes("live="), false, "expected the stale ?live= param to be removed from the URL");
+    assert.equal(search.includes("channel="), true, "expected ?channel= to be present after recovering via the back button");
   } finally {
     await page.close();
   }

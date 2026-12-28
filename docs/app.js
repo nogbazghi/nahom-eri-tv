@@ -796,6 +796,13 @@ function switchChannel(name) {
 
   const params = new URLSearchParams(window.location.search);
   params.set("channel", slug(name));
+  // A Channel is always the explicit choice here, so any stale ?live=
+  // Share link param (ticket #285, part of spec #282) from the URL this
+  // page loaded with must go too — left in place, a refresh would hand it
+  // straight back to tryStartPlayback()'s ?live= resolution above
+  // pickInitialChannel()'s ?channel= path, re-triggering the "ended" state
+  // (ADR-0035) this very call may have just been the recovery from.
+  params.delete("live");
   const newUrl = `${window.location.pathname}?${params.toString()}${window.location.hash}`;
   window.history.replaceState(null, "", newUrl);
 
@@ -966,9 +973,12 @@ liveEventEndedBackButton.addEventListener("click", () => {
   hideLiveEventEndedState();
   // Same "pick something to play" path tryStartPlayback() takes on a normal
   // startup with no ?live= in the URL — pickInitialChannel() only ever
-  // reads ?channel=, so the still-present ?live= param in the address bar
-  // is simply ignored here, same as any other URL param this app doesn't
-  // recognize.
+  // reads ?channel=. The switchChannel() call below is what actually clears
+  // the stale ?live= param from the address bar (not just ignores it) —
+  // without that, a refresh after tapping this button would hand the same
+  // stale id straight back to tryStartPlayback()'s ?live= resolution and
+  // re-show this same "ended" state instead of staying on the channel just
+  // picked here.
   currentChannel = pickInitialChannel();
   if (currentChannel === null) {
     showEmptyState();
