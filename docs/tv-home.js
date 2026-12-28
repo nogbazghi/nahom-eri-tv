@@ -32,6 +32,7 @@ import {
   channelNowState as channelNowStatePure,
   videosForChannel,
   dayViewEntries as dayViewEntriesPure,
+  isNewThisWeek,
 } from "./schedule.js";
 import { isChannelAvailable } from "./channel-availability.js";
 import { createGridNav, createListNav } from "./nav.js";
@@ -459,6 +460,13 @@ function renderDayViewEntries(channelName) {
     titleEl.className = "tv-dayview-entry-title";
     titleEl.textContent = entry.video.title;
     item.appendChild(titleEl);
+
+    if (isNewThisWeek(entry.video, nowMs)) {
+      const newBadge = document.createElement("span");
+      newBadge.className = "tv-dayview-entry-new-badge";
+      newBadge.textContent = t("newThisWeekBadgeLabel");
+      item.appendChild(newBadge);
+    }
 
     if (entry.startMs <= nowMs && nowMs < entry.endMs) {
       item.classList.add("tv-dayview-entry--now");

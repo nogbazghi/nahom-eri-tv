@@ -468,7 +468,8 @@ body {
   flex: 1;
 }
 
-.tv-dayview-entry-now-badge {
+.tv-dayview-entry-now-badge,
+.tv-dayview-entry-new-badge {
   flex: none;
   font-size: 0.75rem;
   font-weight: bold;
