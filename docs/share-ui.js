@@ -9,29 +9,16 @@
 import { channelShareLink, shareMessage, whatsAppShareUrl } from "./share.js";
 import { t } from "./i18n-ui.js";
 
-// Feature/UA detection for "is this a TV Platform App" (Tizen/webOS/Fire TV/
-// Android TV) — there's no shared boolean flag for this anywhere in the
-// codebase yet (unlike viewership-ui.js's setPlatform(), which only
-// distinguishes Android TV's own tv-player.js entry point from app.js's
-// "web", and says nothing about Tizen/webOS/Fire TV, which load this exact
-// same app.js/share-ui.js per ADR-0012). None of these platforms has any
-// WhatsApp app or OS share sheet to hand a wa.me link to, the same reasoning
-// the Cast button's hiding already relies on for the Cast SDK — so this
-// checks the one signal that's actually available on every one of them: the
-// user agent string their platform wrapper/WebView reports.
-function isTvPlatformApp() {
-  const ua = (typeof navigator !== "undefined" && navigator.userAgent) || "";
-  return /tizen|web0s|webos|afts?[a-z]?\d*|android tv|googletv/i.test(ua);
-}
-
 // Builds one Channel row's Share control — app.js's buildChannelRow()
 // appends this to every *available* row's .guide-chan, after the Favorite
 // toggle and the Day view control (spec #282's required control order).
-// Returns null (nothing to append) on a disabled row (`available` false) or
-// on any TV Platform App — both exclusions decided here, once, rather than
-// leaving app.js to duplicate either check itself.
+// Returns null (nothing to append) on a disabled row (`available` false).
+// TV-platform hiding is structural, not a runtime check: this file only ever
+// loads via app.js/index.html, so Android TV (its own androidtv.html +
+// tv-home.js renderer) never reaches this code; Tizen/webOS/Fire TV have no
+// merged packaging yet, so there's no call site to hide from on this branch.
 export function createShareControl(name, channelSlug, available) {
-  if (!available || isTvPlatformApp()) return null;
+  if (!available) return null;
 
   const button = document.createElement("button");
   button.type = "button";
