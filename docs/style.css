@@ -925,6 +925,21 @@ main {
   color: var(--accent);
 }
 
+/* "New this week" badge (ticket #279, part of spec #274) — non-interactive,
+   so it's excluded from the day-view-toggle/ArrowRight micro-region
+   (ADR-0031) by construction: it's never a focusable element to begin with. */
+.day-view-entry-new-badge {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 0.7rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .day-view-empty {
   padding: 1.5rem 0.9rem;
   color: var(--muted);

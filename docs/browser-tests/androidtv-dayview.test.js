@@ -66,8 +66,33 @@ async function routeFixtureLineup(page) {
     const response = await route.fetch();
     const data = await response.json();
     data.schedules["Fixture Empty Day View Channel"] = { scheduleStart: new Date().toISOString() };
+    stampApprovedAtFixture(data);
     await route.fulfill({ response, json: data });
   });
+}
+
+// Stamps approvedAt (ticket #277/#278, part of spec #274) onto two real
+// fixture videos so this file's own badge tests don't depend on
+// videos.json's actual, slowly-drifting content: Catholic's sole video
+// (whose lineup repeats many times within a single day — see
+// totalDuration()) gets a recent approvedAt, to cover both "shows the
+// badge at all" and "shows it on every repeated occurrence, not just the
+// first" in one channel; one of Kebire's videos gets a stale approvedAt,
+// alongside its channel-mates' already-missing approvedAt, to cover both
+// the "old" and "missing" no-badge cases together.
+const RECENTLY_APPROVED_VIDEO_ID = "iVqanlGxwqU"; // Catholic's only video
+const STALE_APPROVED_VIDEO_ID = "un4pHBAkIag"; // one of Kebire's videos
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+function stampApprovedAtFixture(data) {
+  const nowMs = Date.now();
+  for (const video of data.videos) {
+    if (video.id === RECENTLY_APPROVED_VIDEO_ID) {
+      video.approvedAt = new Date(nowMs - ONE_DAY_MS).toISOString();
+    } else if (video.id === STALE_APPROVED_VIDEO_ID) {
+      video.approvedAt = new Date(nowMs - 30 * ONE_DAY_MS).toISOString();
+    }
+  }
 }
 
 async function gotoEntryPage(page) {
@@ -288,6 +313,69 @@ test(`${ENTRY_PAGE} the Day view control doesn't interfere with the tile's own l
     await page.waitForFunction(() => document.getElementById("tv-player-screen").hidden === false, null, {
       timeout: 2000,
     });
+  } finally {
+    await page.close();
+  }
+});
+
+// Ticket #280 (part of spec #274): covers the "New this week" badge for
+// tv-home.js's own, independently duplicated renderDayViewEntries() —
+// the Android TV Home rendering path. #279 (not part of this change)
+// covers the same badge for the row-based Guide's day-view-ui.js.
+test(`${ENTRY_PAGE} a Day view entry for a recently approved video shows the "New this week" badge, on every repeated occurrence`, async () => {
+  const page = await browser.newPage();
+  try {
+    await gotoEntryPage(page);
+
+    const control = page.locator('.tv-tile-dayview-control[aria-label^="Catholic"]');
+    await control.click();
+
+    await page.waitForFunction(() => document.getElementById("tv-dayview-overlay").hidden === false, null, {
+      timeout: 2000,
+    });
+
+    const entryCount = await page.evaluate(
+      () => document.querySelectorAll("#tv-dayview-list .tv-dayview-entry").length,
+    );
+    assert.ok(entryCount > 1, "test setup invalid: expected Catholic's single, short video to repeat within today");
+
+    const badgeCount = await page.evaluate(
+      () => document.querySelectorAll("#tv-dayview-list .tv-dayview-entry-new-badge").length,
+    );
+    assert.equal(badgeCount, entryCount, "expected every occurrence of the recently approved video to show the badge");
+
+    const badgeText = await page.evaluate(
+      () => document.querySelector("#tv-dayview-list .tv-dayview-entry-new-badge").textContent,
+    );
+    assert.equal(badgeText, "New this week");
+  } finally {
+    await page.close();
+  }
+});
+
+test(`${ENTRY_PAGE} a Day view entry for a video with an old or missing approvedAt shows no "New this week" badge`, async () => {
+  const page = await browser.newPage();
+  try {
+    await gotoEntryPage(page);
+
+    const control = page.locator('.tv-tile-dayview-control[aria-label^="Kebire"]');
+    await control.click();
+
+    await page.waitForFunction(() => document.getElementById("tv-dayview-overlay").hidden === false, null, {
+      timeout: 2000,
+    });
+
+    const entryCount = await page.evaluate(
+      () => document.querySelectorAll("#tv-dayview-list .tv-dayview-entry").length,
+    );
+    assert.ok(entryCount > 0, "test setup invalid: expected at least one entry for Kebire's today");
+
+    // Kebire mixes one video with a stale approvedAt and several with none at
+    // all (the fixture's real, un-stamped default) — neither qualifies.
+    const badgeCount = await page.evaluate(
+      () => document.querySelectorAll("#tv-dayview-list .tv-dayview-entry-new-badge").length,
+    );
+    assert.equal(badgeCount, 0, "expected no badge for an old or missing approvedAt");
   } finally {
     await page.close();
   }
