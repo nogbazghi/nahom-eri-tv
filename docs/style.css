@@ -394,6 +394,28 @@ main {
   padding: 0.5rem 1.2rem;
 }
 
+/* Live event "ended" fallback (ADR-0035/ticket #285, part of spec #282) —
+   shares #player-stall-fallback's layout/positioning via the common
+   .player-stall-fallback class above; these two rules just mirror
+   #player-stall-message/#player-stall-retry's own look for this fallback's
+   distinct ids. */
+#live-event-ended-message {
+  max-width: 32ch;
+  font-size: clamp(var(--overlay-floor), calc(var(--overlay-floor) + (0.2rem * var(--overlay-mobile-scale))), 0.95rem);
+  color: var(--muted);
+}
+
+#live-event-ended-back {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  cursor: pointer;
+  font-family: var(--font-body);
+  font-weight: 600;
+  padding: 0.5rem 1.2rem;
+}
+
 /* Shared touch-target minimum (~44px) for tappable buttons — see
    https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html */
 .touch-target {
@@ -793,6 +815,29 @@ main {
 }
 
 .day-view-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Per-row Share control (docs/share-ui.js), ticket #284, part of spec #282
+   — sits in .guide-chan after .favorite-toggle and .day-view-toggle (the
+   required control order), same pushed-right placement and sizing as the
+   other two. Never rendered at all on a disabled row or a TV Platform App
+   (createShareControl() returns null), so no [hidden]/opacity treatment is
+   needed here the way .guide-row[aria-disabled="true"] needs for its own
+   always-present children. */
+.share-toggle {
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  padding: 0.3rem;
+  font-size: 1rem;
+  line-height: 1;
+  color: var(--muted-dim);
+  cursor: pointer;
+}
+
+.share-toggle:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
